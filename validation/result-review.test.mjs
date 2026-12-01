@@ -177,3 +177,13 @@ test('the skills describe every result-review state, and only current as valid',
  const card=skill('chatgpt/references/review-choice.md');for(const text of ['先完成评审（推荐）','放弃这次评审，继续规划','先处理扫描问题（推荐）','resultReviewNote'])assert.ok(card.includes(text),text);
  for(const file of ['chatgpt/references/runner.md','chatgpt/references/review.md'])assert.match(skill(file),/fullRecord/);
 });
+test('result review always reviews the code; the browser check is an addition, never a substitute',()=>{
+ const skill=p=>fs.readFileSync(new URL(`../.claude/skills/${p}`,import.meta.url),'utf8');
+ const review=skill('chatgpt/references/review.md'),code=review.indexOf('## 代码评审'),browser=review.indexOf('## 网页交互的 Playwright MCP 验收');
+ assert.ok(code>0&&code<browser,'the code review section comes before the browser section');
+ const section=review.slice(code,browser);
+ for(const text of ['delivery.detailFile','文件:行号','断言','允许范围','浏览器验收不替代代码评审'])assert.ok(section.includes(text),text);
+ assert.match(review,/代码文件已读/);
+ const entry=skill('claude-review-result/SKILL.md');
+ assert.match(entry.split('---')[1],/description: .*代码/);assert.match(entry,/先做代码评审/);
+});
