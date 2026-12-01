@@ -21,7 +21,7 @@ test('18 Chinese command menus agree with help and README on required and option
   assert.ok(!/[<>\[\]]/.test(description),`${name}: placeholders belong in argument-hint`);
   assert.equal(meta.match(/^argument-hint: "(.*)"$/m)?.[1]||'',hint,name);
  }
- for(const relative of ['README.zh-CN.md','.claude/skills/chatgpt/references/commands.md']){
+ for(const relative of ['README.md','README.zh-CN.md','.claude/skills/chatgpt/references/commands.md']){
   const text=fs.readFileSync(path.join(root,relative),'utf8');
   const usages=[...text.matchAll(/^\| `\/(\S+)([^`]*)` \|/gm)].map(m=>[m[1],m[2].trim()]);
   assert.equal(usages.length,18,relative);
