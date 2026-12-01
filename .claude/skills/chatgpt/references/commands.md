@@ -12,7 +12,7 @@
 | `/chatgpt-review-plan [关注点]` | 让 ChatGPT（Codex）在只读沙箱中评审当前计划并保存意见。 |
 | `/claude-revise-plan [修改重点]` | 由 Claude 根据已保存的计划评审修改计划。 |
 | `/chatgpt-implement` | 授权 Codex 执行当前计划；未评审时可选择先评审或跳过。 |
-| `/claude-review-result [关注点或验证要求]` | 使用 Claude 评审实现成果；网页交互使用可用的 Playwright MCP 验证。 |
+| `/claude-review-result [关注点或验证要求]` | 使用 Claude 评审实现成果（代码、文档等），网页交互另用 Playwright MCP 验证。 |
 | `/chatgpt-fix [问题编号或修改重点]` | 让 Codex 根据已保存的成果评审修改交付物。 |
 | `/chatgpt-status` | 查看会话绑定、任务阶段和待处理事项，不调用 Codex。 |
 | `/chatgpt-use <任务ID>` | 将明确选择的已有任务绑定到当前 Claude 会话。 |
