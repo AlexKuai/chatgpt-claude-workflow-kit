@@ -554,7 +554,10 @@ export async function execute(projectRoot,request,options={}) {
     const command=resolveCommand(root,options);
     const r=spawnSync(command[0],[...command.slice(1),'--version'],{cwd:root,encoding:'utf8',windowsHide:true});
     if(r.status!==0)fail(r.error?.message||r.stderr||'Codex version check failed.');
-    return {root,node:process.version,codex:r.stdout.trim(),command,transport:resolveTransport(root,options),modelSelection:MODEL_SELECTION,snapshotStatus:snapshotStatus(root),note:'未执行模型调用、身份验证或模型可用性检查；Git 不是必要条件。'};
+    // Loaded only here, so a partial upgrade that lacks kit-manifest.mjs still runs and gets reported.
+    let kit;try{const {checkKit}=await import('./kit-manifest.mjs');kit=checkKit(path.dirname(path.dirname(fileURLToPath(import.meta.url))));}
+    catch(e){kit={ok:false,error:`无法核对本包文件：${e.message}`,note:'本包文件不完整或版本混杂：请在没有运行中的任务时，按 README 完整复制本包的 .claude/scripts 和 .claude/skills。'};}
+    return {root,node:process.version,codex:r.stdout.trim(),command,transport:resolveTransport(root,options),modelSelection:MODEL_SELECTION,snapshotStatus:snapshotStatus(root),kit,note:'未执行模型调用、身份验证或模型可用性检查；Git 不是必要条件。'};
   }
   const sessionId=request.sessionId??null;
   if(sessionId!==null&&(typeof sessionId!=='string'||!/^[a-zA-Z0-9_-]{1,128}$/.test(sessionId)))fail('Invalid Claude sessionId. Pass the actual CLAUDE_SESSION_ID, never a placeholder.');
