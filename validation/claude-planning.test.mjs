@@ -209,3 +209,9 @@ test('public overview and review handoff name the Claude planning route',()=>{
   const handoff=read('.claude/skills/chatgpt/references/review.md').split('\n').find(l=>l.startsWith('For plan changes'));
   assert.match(handoff,/\/claude-revise-plan/);assert.match(handoff,/planAuthor/);
 });
+test('the run-time kit change check covers every kit entry, including the Claude planning ones',async()=>{
+  const {kitFingerprint}=await import('../.claude/scripts/control-store.mjs');
+  const root=fileURLToPath(new URL('../',import.meta.url)),watched=Object.keys(kitFingerprint(root));
+  for(const name of fs.readdirSync(path.join(root,'.claude','skills')))
+    assert.ok(watched.includes(path.join(root,'.claude','skills',name,'SKILL.md')),name);
+});

@@ -159,7 +159,7 @@ export function kitFingerprint(root){
   for(const name of ['chatgpt-workflow.json','settings.json'])add(path.join(root,'.claude',name));
   add(path.join(root,'.claude','settings.local.json'),localSettingsDigest);
   const skills=path.join(root,'.claude','skills');
-  if(fs.existsSync(skills))for(const d of fs.readdirSync(skills).filter(n=>/^(chatgpt|claude-review)(-|$)/.test(n)).sort())add(path.join(skills,d,'SKILL.md'));
+  if(fs.existsSync(skills))for(const d of fs.readdirSync(skills).filter(n=>/^(chatgpt|claude-review|claude-new|claude-plan|claude-revise-plan)(-|$)/.test(n)).sort())add(path.join(skills,d,'SKILL.md'));
   return out;
 }
 export const changedKitFiles=(before,after)=>[...new Set([...Object.keys(before),...Object.keys(after)])].filter(f=>before[f]!==after[f]);
