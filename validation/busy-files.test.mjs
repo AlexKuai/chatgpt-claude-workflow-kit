@@ -16,18 +16,21 @@ const turns=p=>p.captured().filter(c=>c.method==='turn/start').length;
 const done=action=>`"lastRun": \\{[^{}]*"action": "${action}"[^{}]*"status": "completed"`,CONVERSATION='"threadId": "[0-9a-f]';
 // Runs `action` while the rules apply; the rules end with it. Returns how often a failure was injected.
 async function whileBusy(p,rules,action){
-  const log=path.join(p.parent,`busy-${Math.random().toString(36).slice(2)}.log`),old={NODE_OPTIONS:process.env.NODE_OPTIONS};
-  fs.writeFileSync(log,'');
-  Object.assign(process.env,{NODE_OPTIONS:`${old.NODE_OPTIONS||''} --import ${PRELOAD}`.trim(),BUSY:JSON.stringify(rules),BUSY_LOG:log});
+  const log=path.join(p.parent,`busy-${Math.random().toString(36).slice(2)}.log`),old={NODE_OPTIONS:process.env.NODE_OPTIONS},timesFile=`${log}.times`;
+  fs.writeFileSync(log,'');fs.writeFileSync(timesFile,'');
+  Object.assign(process.env,{NODE_OPTIONS:`${old.NODE_OPTIONS||''} --import ${PRELOAD}`.trim(),BUSY:JSON.stringify(rules),BUSY_LOG:log,BUSY_TIMES:timesFile});
   let value,error;const at=Date.now();
   try{value=await action();}catch(e){error=e;}
   finally{
     if(old.NODE_OPTIONS===undefined)delete process.env.NODE_OPTIONS;else process.env.NODE_OPTIONS=old.NODE_OPTIONS;
-    delete process.env.BUSY;delete process.env.BUSY_LOG;
+    delete process.env.BUSY;delete process.env.BUSY_LOG;delete process.env.BUSY_TIMES;
   }
   const hits=fs.readFileSync(log,'utf8').split('\n').filter(Boolean);
   assert.ok(hits.length,'the rule never applied');
-  return {value,error,hits,ms:Date.now()-at};
+  const times=fs.readFileSync(timesFile,'utf8').split('\n').filter(Boolean).map(Number).sort((a,b)=>a-b);
+  // Consecutive injected failures less than 300 ms apart belong to one wait; each wait is [start, end] in ms.
+  const waits=times.reduce((list,time)=>{const last=list.at(-1);if(last&&time-last[1]<300)last[1]=time;else list.push([time,time]);return list;},[]);
+  return {value,error,hits,waits,ms:Date.now()-at};
 }
 function clean(p){
   assert.equal(fs.existsSync(path.join(p.root,'.chatgpt-workflow/lock.json')),false,'lock left behind');
@@ -106,7 +109,8 @@ test('a whole workflow runs while other processes keep reading the state file',{
 });
 test('a program holding the state file exclusively for seconds does not fail a run',{timeout:120000,skip:process.platform!=='win32'},async t=>{
   const p=kit(t);await p.approved();const file=path.join(taskDir(p),'state.json');
-  const run=p.call({action:'implement'},{steps:[{delay:2500}]}).then(value=>({value,at:Date.now()}),error=>({error,at:Date.now()}));
+  // The step outlasts PowerShell's start-up (several seconds when cold on CI), so the holder always meets the run.
+  const run=p.call({action:'implement'},{steps:[{delay:6000}]}).then(value=>({value,at:Date.now()}),error=>({error,at:Date.now()}));
   assert.ok(await until(()=>turns(p)===2));
   const holder=spawn('powershell',['-NoProfile','-Command',`$f=[IO.File]::Open('${file}','Open','Read','None');'held';Start-Sleep -Seconds 6;$f.Close()`],{windowsHide:true});
   t.after(()=>holder.kill());let held=0,released=0;holder.stdout.on('data',()=>{held=held||Date.now();});holder.on('exit',()=>{released=Date.now();});
@@ -129,11 +133,13 @@ test('when the final save stays impossible the message says so, and nothing is r
 test('a save that fails inside an event ends the run in order instead of losing the worker',{timeout:180000},async t=>{
   const p=kit(t),r=await whileBusy(p,[state({match:CONVERSATION,ms:-1})],()=>p.plan({steps:[{delay:60000}]}));
   assert.match(String(r.error),HELD);assert.doesNotMatch(String(r.error),/意外结束/);
-  // The full wait (about 400 attempts) happens once; later saves give up after about 40. Counting attempts instead of
-  // timing them keeps this platform-neutral: macOS runners sleep longer per attempt. The run must still end well
-  // before the fake Codex step's 60 s delay would.
-  t.diagnostic(`${r.hits.length} injected failures in ${r.ms} ms`);
-  assert.ok(r.hits.length<802,`${r.hits.length} attempts: the full wait ran more than once`);assert.ok(r.ms<60000,`took ${r.ms} ms`);
+  // The full wait (about 10 s) happens once; later saves of the run give up after about 1 s each, so all waiting spans
+  // 9-19 s on every platform. A second full wait would push it past 20 s. The run must still end well before the
+  // fake Codex step's 60 s delay would.
+  const waited=r.waits.length?r.waits.at(-1)[1]-r.waits[0][0]:0;
+  t.diagnostic(`${r.hits.length} injected failures over ${waited} ms (run ${r.ms} ms)`);
+  assert.ok(waited>=9000&&waited<19000,`waited ${waited} ms: expected one full wait of about 10 s plus short ones`);
+  assert.ok(r.ms<60000,`took ${r.ms} ms`);
   const pid=load(p).lastRun.childPid;assert.ok(pid);assert.ok(await until(()=>!alive(pid)),'Codex still running');clean(p);
 });
 test('the original failure is kept when it cannot be saved',{timeout:120000},async t=>{

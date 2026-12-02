@@ -15,6 +15,7 @@ function busy(op,file,source){
     }
     if(Date.now()>=r.until)continue;
     append(process.env.BUSY_LOG,`${op} ${name}\n`);
+    if(process.env.BUSY_TIMES)append(process.env.BUSY_TIMES,`${Date.now()}\n`);
     throw Object.assign(new Error(`${r.code||'EPERM'}: operation not permitted, ${op} '${file}'`),{code:r.code||'EPERM'});
   }
 }
