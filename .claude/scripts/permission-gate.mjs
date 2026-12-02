@@ -84,7 +84,7 @@ export function evaluate(input,root){
   return null;
 }
 async function main(){
-  let text='';for await(const chunk of process.stdin)text+=chunk;
+  let text='';process.stdin.setEncoding('utf8');for await(const chunk of process.stdin)text+=chunk;
   const root=fs.realpathSync(path.resolve(scriptsDir,'../..'));
   const result=evaluate(JSON.parse(text.replace(/^﻿/,'')),root);
   if(result)console.log(JSON.stringify(result));

@@ -1065,7 +1065,7 @@ async function main() {
     print(await waitRun(acceptDecision(root,{id:args[1],digest:args[2],scope,gate})));return;
   }
   let request,full=false,consumed=null;
-  if(args[0]==='--stdin'){let input='';for await(const chunk of process.stdin)input+=chunk;request=JSON.parse(input.replace(/^\uFEFF/,''));}
+  if(args[0]==='--stdin'){let input='';process.stdin.setEncoding('utf8');for await(const chunk of process.stdin)input+=chunk;request=JSON.parse(input.replace(/^\uFEFF/,''));}
   else if(args[0]==='--request-file'&&args.length===2){request=json(path.resolve(args[1]));consumed=inboxFile(root,args[1],request);}
   else if(args.length===3&&args[0]==='decline-codex')request={action:'approval-decline',id:args[1],sessionId:args[2]};
   else if(args.length===2&&['wait','cancel','status'].includes(args[0]))request={action:args[0],sessionId:args[1]};

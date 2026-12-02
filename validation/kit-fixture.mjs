@@ -19,8 +19,10 @@ export function kit(t,{config={},mode='default'}={}){
   const clean=e=>{const c={...e};if(!c.CHATGPT_KIT_TRANSPORT)delete c.CHATGPT_KIT_TRANSPORT;return c;};
   const exec=(args,{input,scenario}={})=>new Promise(resolve=>{
     const child=spawn(process.execPath,args,{cwd:root,env:clean(env(scenario)),windowsHide:true});
-    let out='',err='';child.stdout.on('data',d=>out+=d);child.stderr.on('data',d=>err+=d);
-    child.on('close',status=>resolve({status,out,err}));child.stdin.end(input||'');
+    let out='',err='';child.stdout.setEncoding('utf8');child.stderr.setEncoding('utf8');child.stdout.on('data',d=>out+=d);child.stderr.on('data',d=>err+=d);
+    child.on('close',status=>resolve({status,out,err}));
+    if(!Array.isArray(input))child.stdin.end(input||'');
+    else (async()=>{for(const part of input){child.stdin.write(part);await new Promise(r=>setTimeout(r,200));}child.stdin.end();})();
   });
   const raw=(request,scenario)=>exec([runner,'--stdin'],{input:JSON.stringify({sessionId:SESSION,...request}),scenario});
   const call=async(request,scenario)=>{const r=await raw(request,scenario);if(r.status!==0)throw Error(r.err||`runner exited (${r.status}) without output`);return JSON.parse(r.out);};
