@@ -10,6 +10,11 @@
 - 已配置 GitHub Actions：在 Windows、Ubuntu、macOS × Node 20、22 上运行同一套离线回归，结果以仓库 Actions 页面为准。CI 跑通后，离线部分的“macOS 和 Linux 未验证”即可视为已覆盖；实机项目仍按下文执行。
 - 复现：在仓库根目录运行 `node --test validation/*.test.mjs`。Windows 的 cmd 和 pwsh 不展开通配符，请在 Git Bash 中运行，或使用 Node 21 以上版本。测试使用 fake Codex，不需要账号，也不调用模型。
 - 偶发时序失败：同时跑多套完整回归时，个别测试可能因启动慢、读到写了一半的文件或临时目录被占用而失败；单独重跑可通过，至今没有发现对应的产品错误。
+- CI 上出现过的三个偶发失败已修复，并用“压力重复”工作流（`.github/workflows/stress.yml`）在 Ubuntu、Windows、macOS 上各重复 20 次验证，失败均为 0（2026-12-02）：
+  - lost-worker 测试：原因是遗留的短时锁，已改为自动回收；
+  - `captured()` 读到写了一半的行：原因已在本机复现，旧读法 544 次读取中 418 次解析失败，新读法 0 次；
+  - 独占 `state.json` 的测试：改为确认文件已被占住后才放行回合，结果不再取决于 PowerShell 的启动速度。该测试只在 Windows 上运行，所以这一项实际验证了 20 次。
+- 以后怀疑某个测试偶发失败时，可在 Actions 页面手动运行“压力重复”，或推送到 `stress/` 开头的分支。
 
 ### 仍然有效的未验证项
 
