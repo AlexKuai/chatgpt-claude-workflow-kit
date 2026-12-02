@@ -84,6 +84,25 @@ export function listRuns(root){
   return fs.readdirSync(dir).filter(validId).map(id=>({id,dir:path.join(dir,id),meta:readJson(path.join(dir,id,'worker.json'))})).filter(r=>r.meta);
 }
 export const runFinished=dir=>fs.existsSync(path.join(dir,'outcome.json'));
+// The holder recorded in a lock file, or null when it cannot be read with certainty.
+function lockHolder(file){
+  try{const st=fs.statSync(file),pid=JSON.parse(fs.readFileSync(file,'utf8')).pid;return Number.isInteger(pid)&&pid>0?{pid,ino:st.ino}:null;}
+  catch{return null;}
+}
+// Removes a lock whose recorded holder no longer exists. One reclaimer at a time (the .reclaim guard), and the lock is
+// re-checked under the guard: a lock is only created when absent and its dead holder never deletes it, so the file
+// cannot be replaced between that check and the removal. Anything uncertain leaves the lock alone.
+function reclaimStale(file){
+  const seen=lockHolder(file);if(!seen||pidAlive(seen.pid))return;
+  const guard=`${file}.reclaim`;let fd;
+  try{fd=fs.openSync(guard,'wx',0o600);}catch{return;}
+  try{
+    fs.writeFileSync(fd,JSON.stringify({pid:process.pid}));
+    const now=lockHolder(file);
+    if(now&&now.pid===seen.pid&&now.ino===seen.ino&&!pidAlive(now.pid))fs.unlinkSync(file);
+  }catch{/* keep waiting as before */}
+  finally{fs.closeSync(fd);try{fs.unlinkSync(guard);}catch{/* a leftover guard only disables reclaiming */}}
+}
 // Short synchronous transactions only. Never hold this lock across a model call or await.
 export function shortLock(file,action){
   fs.mkdirSync(path.dirname(file),{recursive:true});
@@ -95,6 +114,7 @@ export function shortLock(file,action){
       // Windows answers EPERM/EBUSY, not EEXIST, while the previous holder's file is being deleted.
       const busy=e.code==='EEXIST'||process.platform==='win32'&&['EPERM','EBUSY','EACCES'].includes(e.code);
       if(!busy)throw e;
+      if(e.code==='EEXIST')reclaimStale(file);
       if(Date.now()>=end)throw Error(`短时状态锁未释放：${file}。请检查相关进程，不要重复执行任务。`);Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,25);}
   }
   try{fs.writeFileSync(fd,JSON.stringify({pid:process.pid}));return action();}

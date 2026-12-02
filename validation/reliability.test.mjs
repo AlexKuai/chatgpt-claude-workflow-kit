@@ -233,3 +233,33 @@ test('a question Codex has withdrawn is not offered again before the worker sett
   assert.deepEqual((await p.call({action:'status'})).activeRun.pending,[]);
   await p.raw({action:'cancel'});
 });
+
+// A lock left by a process that no longer exists is reclaimed; anything uncertain keeps the old behaviour.
+const deadPid=async()=>{const {spawnSync}=await import('node:child_process');return Number(spawnSync(process.execPath,['-e','console.log(process.pid)'],{encoding:'utf8'}).stdout.trim());};
+test('a short lock left by a process that has exited is reclaimed instead of blocking',async t=>{
+  const {shortLock}=await import('../.claude/scripts/control-store.mjs'),p=kit(t),lock=path.join(p.parent,'stale.lock');
+  fs.writeFileSync(lock,JSON.stringify({pid:await deadPid()}));
+  const at=Date.now();assert.equal(shortLock(lock,()=>'ran'),'ran');
+  assert.ok(Date.now()-at<1500,`took ${Date.now()-at} ms`);
+  assert.equal(fs.existsSync(lock),false);assert.equal(fs.existsSync(lock+'.reclaim'),false);
+});
+test('a short lock held by a live process, or with unreadable content, is never taken',{timeout:60000},async t=>{
+  const {shortLock}=await import('../.claude/scripts/control-store.mjs'),{spawn}=await import('node:child_process'),p=kit(t);
+  const holder=spawn(process.execPath,['-e','setTimeout(()=>{},30000)'],{windowsHide:true});t.after(()=>holder.kill());
+  for(const content of [JSON.stringify({pid:holder.pid}),'','{not json'])
+  {
+    const lock=path.join(p.parent,`held-${crypto.randomUUID()}.lock`);fs.writeFileSync(lock,content);
+    assert.throws(()=>shortLock(lock,()=>assert.fail('must not run')),/短时状态锁未释放/);
+    assert.equal(fs.readFileSync(lock,'utf8'),content,'the lock is left untouched');
+  }
+});
+test('processes racing to reclaim the same stale lock still run one at a time',{timeout:60000},async t=>{
+  const p=kit(t),lock=path.join(p.parent,'raced.lock'),log=path.join(p.parent,'raced.log'),store=pathToFileURL(path.join(p.root,'.claude/scripts/control-store.mjs')).href;
+  fs.writeFileSync(lock,JSON.stringify({pid:await deadPid()}));
+  const code="import('"+store+"').then(({shortLock})=>{const fs=require('node:fs');shortLock(process.argv[1],()=>{const a=Date.now();while(Date.now()-a<60);fs.appendFileSync(process.argv[2],a+' '+Date.now()+'\\n');});console.log('ok');})";
+  const runs=await Promise.all(Array.from({length:4},()=>p.exec(['-e',code,lock,log])));
+  for(const r of runs)assert.equal(r.out.trim(),'ok',r.err);
+  const spans=fs.readFileSync(log,'utf8').trim().split('\n').map(l=>l.split(' ').map(Number)).sort((a,b)=>a[0]-b[0]);
+  assert.equal(spans.length,4);for(let i=1;i<spans.length;i++)assert.ok(spans[i][0]>=spans[i-1][1],'two processes held the lock at once');
+  assert.equal(fs.existsSync(lock),false);assert.equal(fs.existsSync(lock+'.reclaim'),false);
+});
