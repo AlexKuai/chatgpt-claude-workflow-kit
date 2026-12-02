@@ -19,6 +19,8 @@ async function turn(params){
   note('turn/started',{threadId:thread,turn:{id:turnId,status:'inProgress',items:[],error:null}});
   for(const step of scenario.steps||[]){
     if(step.delay){for(let t=0;t<step.delay&&!interrupted;t+=20)await sleep(20);}
+    // Holds the turn until the test signals by creating the file (at most 60 s), so a test can line up outside events.
+    if(step.untilFile){const end=Date.now()+60000;while(!fs.existsSync(step.untilFile)&&!interrupted){if(Date.now()>end){console.error(`fake app-server: ${step.untilFile} never appeared`);process.exit(3);}await sleep(20);}}
     if(step.error)note('error',{threadId:thread,turnId,willRetry:!!step.willRetry,error:{message:step.error,codexErrorInfo:null,additionalDetails:null}});
     if(step.note)note(step.note,{threadId:thread,turnId,...step.params});
     if(step.grandchild){const c=spawn(process.execPath,['-e','setInterval(()=>{},1000)'],{stdio:'ignore'});fs.writeFileSync(step.grandchild,String(c.pid));}

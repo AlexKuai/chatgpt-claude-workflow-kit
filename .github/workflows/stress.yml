@@ -1,0 +1,65 @@
+name: 压力重复
+
+# 反复运行指定测试，用来确认偶发问题是否真的修好。不在常规 push/PR 上运行。
+# - 手动：Actions 页面 → 压力重复 → Run workflow，可改测试组、次数和系统。
+# - 推送到 stress/** 分支：按下面的默认测试组运行。
+# 测试组每行一个，格式为“测试文件::--test-name-pattern”，pattern 可以留空。
+
+on:
+  workflow_dispatch:
+    inputs:
+      groups:
+        description: 测试组，每行“文件::pattern”，多组用分号分隔
+        required: true
+        default: 'validation/app-server.test.mjs::;validation/busy-files.test.mjs::holding the state file exclusively;validation/reliability.test.mjs::a lost worker keeps'
+      repeat:
+        description: 每组重复次数
+        required: true
+        default: '20'
+      os:
+        description: all、ubuntu-latest、windows-latest 或 macos-latest
+        required: true
+        default: all
+  push:
+    branches: ['stress/**']
+
+permissions:
+  contents: read
+
+jobs:
+  stress:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON((inputs.os == '' || inputs.os == 'all') && '["ubuntu-latest","windows-latest","macos-latest"]' || format('["{0}"]', inputs.os)) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      # 输入经环境变量传入，不拼接进脚本，避免注入。
+      - name: 重复运行
+        shell: bash
+        env:
+          GROUPS_INPUT: ${{ inputs.groups || 'validation/app-server.test.mjs::;validation/busy-files.test.mjs::holding the state file exclusively;validation/reliability.test.mjs::a lost worker keeps' }}
+          REPEAT: ${{ inputs.repeat || '20' }}
+        run: |
+          [[ "$REPEAT" =~ ^[0-9]+$ ]] || { echo "重复次数必须是整数：$REPEAT"; exit 2; }
+          total_fail=0
+          IFS=';' read -ra groups <<< "$GROUPS_INPUT"
+          for group in "${groups[@]}"; do
+            file="${group%%::*}"; pattern="${group#*::}"
+            args=(); [ -n "$pattern" ] && args=(--test-name-pattern "$pattern")
+            fail=0
+            for i in $(seq 1 "$REPEAT"); do
+              if node --test "${args[@]}" "$file" > run.log 2>&1; then :; else
+                fail=$((fail+1)); echo "::group::$file [$pattern] 第 $i 次失败"; grep -E -A25 "^not ok" run.log | head -80; echo "::endgroup::"
+              fi
+            done
+            echo "$file [$pattern]：失败 $fail / $REPEAT" | tee -a "$GITHUB_STEP_SUMMARY"
+            total_fail=$((total_fail+fail))
+          done
+          [ "$total_fail" -eq 0 ]
