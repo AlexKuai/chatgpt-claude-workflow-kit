@@ -90,6 +90,8 @@ test('CI runs the whole offline suite on Windows, Linux and macOS',()=>{
   for(const os of ['windows-latest','ubuntu-latest','macos-latest'])assert.ok(ci.includes(os),os);
   assert.match(ci,/node --test validation\/\*\.test\.mjs/);assert.match(ci,/shell: bash/);
   assert.ok(!/secrets\./.test(ci),'the offline suite needs no secrets');
+  // A PR branch runs once (pull_request); push runs only on main, so macOS runners are not queued twice per change.
+  assert.match(ci,/push:\n\s+branches: \[main\]\n\s+pull_request:/);
 });
 test('validation docs lead with the current state and a manual checklist for what tests cannot see',()=>{
   const read=f=>fs.readFileSync(path.join(root,f),'utf8');
