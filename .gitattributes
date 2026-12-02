@@ -1,0 +1,3 @@
+# 统一使用 LF 换行：Windows 上即使 core.autocrlf=true，检出的文件也保持 LF，
+# 文档断言测试读取的内容与提交一致。
+* text=auto eol=lf

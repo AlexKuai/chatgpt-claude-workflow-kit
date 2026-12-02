@@ -74,3 +74,7 @@ test('each entry links only the protocol it needs, keeping the Claude-side readi
   for(const name of entries.filter(n=>/^chatgpt-(new|plan|revise-plan|review-plan|implement|fix|resume)$/.test(n)))
     assert.ok(linked(name).some(f=>f.endsWith('codex-run.md')),name);
 });
+test('repository pins LF line endings so Windows checkouts keep the documents the tests read',()=>{
+  const attributes=fs.readFileSync(path.join(root,'.gitattributes'),'utf8');
+  assert.match(attributes,/^\* text=auto eol=lf$/m);
+});
