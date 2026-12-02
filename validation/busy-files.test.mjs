@@ -109,7 +109,8 @@ test('a whole workflow runs while other processes keep reading the state file',{
 });
 test('a program holding the state file exclusively for seconds does not fail a run',{timeout:120000,skip:process.platform!=='win32'},async t=>{
   const p=kit(t);await p.approved();const file=path.join(taskDir(p),'state.json');
-  const run=p.call({action:'implement'},{steps:[{delay:2500}]}).then(value=>({value,at:Date.now()}),error=>({error,at:Date.now()}));
+  // The step outlasts PowerShell's start-up (several seconds when cold on CI), so the holder always meets the run.
+  const run=p.call({action:'implement'},{steps:[{delay:6000}]}).then(value=>({value,at:Date.now()}),error=>({error,at:Date.now()}));
   assert.ok(await until(()=>turns(p)===2));
   const holder=spawn('powershell',['-NoProfile','-Command',`$f=[IO.File]::Open('${file}','Open','Read','None');'held';Start-Sleep -Seconds 6;$f.Close()`],{windowsHide:true});
   t.after(()=>holder.kill());let held=0,released=0;holder.stdout.on('data',()=>{held=held||Date.now();});holder.on('exit',()=>{released=Date.now();});
