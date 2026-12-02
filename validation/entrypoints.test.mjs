@@ -26,7 +26,7 @@ test('public help entry has no dispatch table and the shared question workflow r
  const dir=path.join(root,'.claude','skills','chatgpt');
  const text=fs.readFileSync(path.join(dir,'SKILL.md'),'utf8');
  assert.ok(text.includes('HELP AND STATUS ONLY'));assert.ok(!text.includes('## Dispatch'));
- for(const f of ['commands.md','runner.md','planning.md','claude-planning.md','codex-run.md','review-choice.md','execution.md','resume.md','review.md','status.md','internals.md'])assert.ok(fs.existsSync(path.join(dir,'references',f)));
+ for(const f of ['commands.md','runner.md','planning.md','claude-planning.md','codex-run.md','review-choice.md','execution.md','resume.md','review.md','review-result.md','status.md','internals.md'])assert.ok(fs.existsSync(path.join(dir,'references',f)));
 });
 const skillMeta=name=>fs.readFileSync(path.join(root,'.claude','skills',name,'SKILL.md'),'utf8').split('---')[1];
 const entries=fs.readdirSync(path.join(root,'.claude','skills'));
@@ -67,6 +67,13 @@ test('each entry links only the protocol it needs, keeping the Claude-side readi
     assert.ok(bytes(name)<=limit,`${name}: ${bytes(name)} bytes of linked protocol (limit ${limit})`);
   }
   for(const name of ['chatgpt-plan','chatgpt-implement','claude-plan'])assert.ok(linked(name).some(f=>f.endsWith('review-choice.md')),name);
+  // Result-only rules (code review, browser check, coverage and verification records) are read only by the result review.
+  assert.ok(linked('claude-review-result').some(f=>f.endsWith('review-result.md')));
+  assert.ok(!linked('claude-review-plan').some(f=>f.endsWith('review-result.md')));
+  assert.ok(bytes('claude-review-result')-bytes('claude-review-plan')>8000,'the plan review skips the result-only rules');
+  const shared=fs.readFileSync(path.join(root,'.claude/skills/chatgpt/references/review.md'),'utf8');
+  for(const heading of ['## 代码评审','## 网页交互的 Playwright MCP 验收','## 检查覆盖（成果评审必填）','## 验证记录（成果评审必填）'])assert.ok(!shared.includes(heading),heading);
+  assert.match(shared,/\(review-result\.md\)/);
   for(const name of ['claude-new','claude-plan','claude-revise-plan']){
     assert.ok(linked(name).some(f=>f.endsWith('claude-planning.md')),name);
     assert.ok(!linked(name).some(f=>/(planning|codex-run|execution)\.md$/.test(path.basename(f))&&!f.endsWith('claude-planning.md')),`${name} does not read the Codex planning protocol`);

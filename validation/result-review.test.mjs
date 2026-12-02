@@ -179,7 +179,7 @@ test('the skills describe every result-review state, and only current as valid',
 });
 test('result review always reviews the code; the browser check is an addition, never a substitute',()=>{
  const skill=p=>fs.readFileSync(new URL(`../.claude/skills/${p}`,import.meta.url),'utf8');
- const review=skill('chatgpt/references/review.md'),code=review.indexOf('## 代码评审'),browser=review.indexOf('## 网页交互的 Playwright MCP 验收');
+ const review=skill('chatgpt/references/review-result.md'),code=review.indexOf('## 代码评审'),browser=review.indexOf('## 网页交互的 Playwright MCP 验收');
  assert.ok(code>0&&code<browser,'the code review section comes before the browser section');
  const section=review.slice(code,browser);
  for(const text of ['delivery.detailFile','文件:行号','断言','允许范围','浏览器验收不替代代码评审'])assert.ok(section.includes(text),text);
