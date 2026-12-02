@@ -1077,4 +1077,6 @@ export function inboxFile(root,file,request){
   const inInbox=['.chatgpt-workflow','.astra-workflow'].some(n=>fold(path.dirname(resolved))===fold(path.join(root,n,'inbox')));
   return inInbox&&/^request-[A-Za-z0-9_-]+\.json$/.test(path.basename(resolved))&&request?.action!=='new'?resolved:null;
 }
-if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))main().catch(e=>{console.error(`Workflow error: ${e.message}`);process.exitCode=1;});
+// Node starts the entry module from its real path, so compare real paths: a linked folder (macOS /var -> /private/var, a Windows junction) must still run main().
+const startedDirectly=()=>{try{return !!process.argv[1]&&fs.realpathSync(process.argv[1])===fs.realpathSync(fileURLToPath(import.meta.url));}catch{return false;}};
+if(startedDirectly())main().catch(e=>{console.error(`Workflow error: ${e.message}`);process.exitCode=1;});

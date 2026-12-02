@@ -11,7 +11,8 @@ const execute=(root,request,options)=>executeRunner(root,{sessionId:'workflow-te
 const fixture = fileURLToPath(new URL('./fake-codex.mjs', import.meta.url));
 const uuid = '12345678-1234-4234-8234-123456789abc';
 function project(t) {
-  const root = fs.mkdtempSync(path.join(process.env.CHATGPT_TEST_TMP || os.tmpdir(), 'chatgpt-kit-test-'));
+  // The runner works with real paths; on macOS the temp folder is reached through /var -> /private/var.
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(process.env.CHATGPT_TEST_TMP || os.tmpdir(), 'chatgpt-kit-test-')));
   t.after(() => fs.rmSync(root,{recursive:true,force:true}));
   const capture=path.join(root,'.chatgpt-workflow/capture.jsonl');
   const options={command:[process.execPath,fixture],env:{CHATGPT_KIT_TRANSPORT:'exec',FAKE_CAPTURE:capture}};

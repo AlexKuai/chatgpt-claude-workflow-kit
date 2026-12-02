@@ -129,7 +129,11 @@ test('when the final save stays impossible the message says so, and nothing is r
 test('a save that fails inside an event ends the run in order instead of losing the worker',{timeout:180000},async t=>{
   const p=kit(t),r=await whileBusy(p,[state({match:CONVERSATION,ms:-1})],()=>p.plan({steps:[{delay:60000}]}));
   assert.match(String(r.error),HELD);assert.doesNotMatch(String(r.error),/意外结束/);
-  assert.ok(r.ms<35000,`took ${r.ms} ms`); // the full wait happens once
+  // The full wait (about 400 attempts) happens once; later saves give up after about 40. Counting attempts instead of
+  // timing them keeps this platform-neutral: macOS runners sleep longer per attempt. The run must still end well
+  // before the fake Codex step's 60 s delay would.
+  t.diagnostic(`${r.hits.length} injected failures in ${r.ms} ms`);
+  assert.ok(r.hits.length<802,`${r.hits.length} attempts: the full wait ran more than once`);assert.ok(r.ms<60000,`took ${r.ms} ms`);
   const pid=load(p).lastRun.childPid;assert.ok(pid);assert.ok(await until(()=>!alive(pid)),'Codex still running');clean(p);
 });
 test('the original failure is kept when it cannot be saved',{timeout:120000},async t=>{

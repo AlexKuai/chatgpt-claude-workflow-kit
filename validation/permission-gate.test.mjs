@@ -117,3 +117,15 @@ test('a consumed inbox request is removed after success; new requests and failur
   const outside=path.join(p.root,'request-outside.json');fs.writeFileSync(outside,JSON.stringify({sessionId:SESSION,action:'status'}));
   r=await p.exec([p.runner,'--request-file',outside]);assert.equal(r.status,0,r.err);assert.equal(fs.existsSync(outside),true);
 });
+test('both entry scripts run when started through a linked folder (macOS /var -> /private/var, Windows junctions)',async t=>{
+  const p=setup(t),{spawnSync}=await import('node:child_process'),link=path.join(path.dirname(p.root),'linked-claude');
+  fs.symlinkSync(path.join(p.root,'.claude'),link,process.platform==='win32'?'junction':'dir');
+  const env={...process.env,CHATGPT_KIT_HOME:path.join(path.dirname(p.root),'home')};
+  const run=(script,args,input='')=>spawnSync(process.execPath,[path.join(link,'scripts',script),...args],{cwd:p.root,input,encoding:'utf8',env,windowsHide:true});
+  const status=run('chatgpt-workflow.mjs',['status']);
+  assert.equal(status.status,0,status.stderr);assert.ok(status.stdout.trim(),'the runner printed nothing: main() did not run');
+  assert.equal(JSON.parse(status.stdout).root,p.root);
+  const gate=run('permission-gate.mjs',[],JSON.stringify({session_id:SESSION,permission_mode:'default',tool_name:'Bash',tool_use_id:'toolu_1',tool_input:{command:`node "${p.runner}" doctor`}}));
+  assert.equal(gate.status,0,gate.stderr);assert.ok(gate.stdout.trim(),'the hook printed nothing: main() did not run');
+  assert.equal(JSON.parse(gate.stdout).hookSpecificOutput.permissionDecision,'allow');
+});
