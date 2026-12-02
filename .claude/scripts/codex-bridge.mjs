@@ -236,7 +236,7 @@ export async function runAppServer({root,dir,state,request,command,env,persist,r
     ]);
     turnId=turn.turn?.id||turnId;
     // A thread without a turn is not resumable, so its UUID is saved only now.
-    useThread(state,threadId);state.lastRun.model=started.model||null;state.lastRun.permissionMode=bridge?.permissionMode??null;state.lastRun.approvalRoute=routing.route;persist();
+    useThread(state,threadId);state.lastRun.model=started.model||null;state.lastRun.effort=started.reasoningEffort||null;state.lastRun.permissionMode=bridge?.permissionMode??null;state.lastRun.approvalRoute=routing.route;persist();
     event({type:'thread.started',thread_id:threadId});
     checkCancellation();
     const result=await Promise.race([turnDone,died]);

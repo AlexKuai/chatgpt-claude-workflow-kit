@@ -17,7 +17,7 @@
 - `plan-start`：`kind` 为 `plan`（重新规划当前任务）或 `revise`（按已保存的计划评审修订），可选 `text` 为用户的补充说明。`revise` 要求当前计划评审有效，返回 `sourceReviewFile`。同一种未完成规划会返回原票据；计划在此期间被改动时归档旧票据并开新票。返回 `reviewNotice` 时先向用户展示。
 - `plan-questions`：`ticket`、`questions`（1–3 个，唯一 `id` 与问题原文，`header` 不超过 12 字，`multiSelect`，2–4 个选项或 `[]`），可选 `text` 笔记。未答完上一轮前不能加新一轮。
 - `plan-record-answers`：`ticket`、`roundId`、`answers: [{id,answer}]`，每批真实回答后立即保存。
-- `plan-save`：`ticket`、`plan`（执行细节 Markdown）、`contract`、可选 `model`。所有问题答完才能保存。先保存草稿再写 plan.md；中断后**省略 plan 和 contract** 重试同一票据即使用原草稿。相同票据完成后的重复保存只返回状态，内容不同会被拒绝。
+- `plan-save`：`ticket`、`plan`（执行细节 Markdown）、`contract`、可选 `model`（会话信息中写明的当前模型 ID；不知道就省略，不编造）。所有问题答完才能保存。先保存草稿再写 plan.md；中断后**省略 plan 和 contract** 重试同一票据即使用原草稿。相同票据完成后的重复保存只返回状态，内容不同会被拒绝。
 - `plan-cancel`：`ticket`。只在用户明确要求放弃这次 Claude 规划时调用；已保存的问答进入历史，原计划和评审保持不变。
 
 `authoring.stale: true` 表示规划开始后计划已被其他操作改变：说明情况，按入口重新 `plan-start`，旧回答只作历史线索。
@@ -46,7 +46,7 @@
 
 ## 结束
 
-保存成功后展示任务 ID、计划版本、交付目标摘要和 plan.md 路径，然后停下，不自动评审或实现。下一步：
+保存成功后展示任务 ID、计划版本、交付目标摘要和 plan.md 路径，以及一行 `模型：Claude <models.plan.model>`（为 null 时写“模型：Claude 当前会话模型（未记录具体型号）”），然后停下，不自动评审或实现。下一步：
 
 - 新计划：推荐 `/chatgpt-review-plan` 让 Codex 评审；也可以直接 `/chatgpt-implement`，会出现评审选择卡片。
 - 沿用评审的修订：`/chatgpt-implement`。

@@ -57,7 +57,7 @@ process.stdin.on('data',chunk=>{
       if(scenario.threadError){send({id:m.id,error:{code:-32600,message:scenario.threadError}});continue;}
       if(m.method==='thread/resume'&&scenario.lostThread){send({id:m.id,error:{code:-32600,message:`no rollout found for thread id ${m.params.threadId}`}});continue;}
       const id=m.method==='thread/resume'&&!process.env.FAKE_THREAD?m.params.threadId:scenario.newThread||thread;thread=id;
-      setTimeout(()=>ok({thread:{id},model:'fake-model',approvalPolicy:m.params.approvalPolicy,approvalsReviewer:scenario.forceReviewer||m.params.approvalsReviewer,sandbox:scenario.forceSandbox||policies[m.params.sandbox]}),scenario.threadDelay||0);
+      setTimeout(()=>ok({thread:{id},model:'fake-model',reasoningEffort:scenario.effort??null,approvalPolicy:m.params.approvalPolicy,approvalsReviewer:scenario.forceReviewer||m.params.approvalsReviewer,sandbox:scenario.forceSandbox||policies[m.params.sandbox]}),scenario.threadDelay||0);
     }else if(m.method==='turn/start'){setTimeout(()=>ok({turn:{id:turnId,status:'inProgress',items:[],error:null}}),scenario.turnResponseDelay||0);turn(m.params);}
     else if(m.method==='turn/interrupt'){ok({});interrupted=true;}
     else if(m.method==='turn/steer')ok({turnId});

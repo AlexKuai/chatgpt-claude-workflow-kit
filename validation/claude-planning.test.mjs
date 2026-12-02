@@ -52,7 +52,7 @@ test('Claude planning questions must be answered, contracts are validated and th
   await assert.rejects(p.save(c.ticket,{...contract,kind:'whatever'}),/Invalid planning response/);
   await assert.rejects(p.run({action:'plan-save',ticket:c.ticket}),/No saved plan draft/);
   const saved=await p.save(c.ticket);
-  assert.equal(saved.planSaved,true);assert.equal(saved.phase,'planned');assert.equal(saved.plan.author,'claude');assert.equal(saved.plan.model,'claude-opus');
+  assert.equal(saved.planSaved,true);assert.equal(saved.phase,'planned');assert.equal(saved.plan.author,'claude');assert.equal(saved.plan.model,'claude-opus');assert.deepEqual(saved.models.plan,{by:'claude',model:'claude-opus'});
   assert.ok(!saved.authoring);assert.equal(saved.revision,1);
   const s=p.state(saved);
   assert.equal(s.questionHistory[0].askedBy,'claude');assert.deepEqual(s.questionHistory[0].answers,[{id:'q1',answer:'不包含'}]);
@@ -83,7 +83,7 @@ test('Codex reviews the Claude plan read-only in a new Codex conversation; appro
   const call=p.calls().at(-1);
   assert.ok(call.args.includes('read-only'));assert.ok(call.args.includes('resume'),'later calls continue it');
   assert.match(call.text,/Review the saved plan read-only/);assert.match(call.text,/written by Claude/);assert.match(call.text,/修复登录错误密码校验/);assert.match(call.text,/关注测试/);
-  assert.equal(reviewed.phase,'reviewed-plan');assert.equal(reviewed.threadId,UUID);
+  assert.equal(reviewed.phase,'reviewed-plan');assert.deepEqual(reviewed.models.planReview,{by:'codex',model:null});assert.equal(reviewed.threadId,UUID);
   assert.equal(reviewed.codexPlanReview.verdict,'revise');assert.equal(reviewed.codexPlanReview.findings,1);
   assert.equal(reviewed.reviews.plan.reviewer,'codex');
   assert.match(fs.readFileSync(reviewed.codexPlanReview.file,'utf8'),/F1（重要）/);

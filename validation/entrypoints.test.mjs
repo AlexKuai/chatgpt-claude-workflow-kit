@@ -62,8 +62,8 @@ test('each entry links only the protocol it needs, keeping the Claude-side readi
   const bytes=name=>linked(name).reduce((n,f)=>n+fs.statSync(f).size,0);
   for(const name of entries){
     assert.ok(!linked(name).some(f=>path.basename(f)==='workflow.md'),name);
-    // /chatgpt lists all 18 commands, so its help is a little larger than the other read-only entries.
-    const limit=name==='chatgpt'?22000:['chatgpt-status','chatgpt-doctor','chatgpt-use','chatgpt-unlock','claude-review'].includes(name)?20000:36000;
+    // /chatgpt lists all 18 commands and the per-stage model line, so its help is a little larger than the other read-only entries.
+    const limit=name==='chatgpt'?22500:['chatgpt-status','chatgpt-doctor','chatgpt-use','chatgpt-unlock','claude-review'].includes(name)?20000:36000;
     assert.ok(bytes(name)<=limit,`${name}: ${bytes(name)} bytes of linked protocol (limit ${limit})`);
   }
   for(const name of ['chatgpt-plan','chatgpt-implement','claude-plan'])assert.ok(linked(name).some(f=>f.endsWith('review-choice.md')),name);
@@ -99,7 +99,7 @@ test('validation docs lead with the current state and a manual checklist for wha
   assert.ok(current>0&&current<history,'current state comes before the history');
   assert.match(validation.slice(current,history),/\(MANUAL-TEST\.md\)/);
   const manual=read('MANUAL-TEST.md');
-  for(const id of ['M1','M2','M3','M4','M5','M6','M7','M8'])assert.ok(manual.includes(`## ${id} `),id);
+  for(const id of ['M1','M2','M3','M4','M5','M6','M7','M8','M9'])assert.ok(manual.includes(`## ${id} `),id);
   for(const text of ['/chatgpt-resume','/claude-review-result','/chatgpt-fix','/claude-new','kit.ok'])assert.ok(manual.includes(text),text);
   assert.match(read('README.md'),/\(MANUAL-TEST\.md\)/);
 });
@@ -113,4 +113,11 @@ test('descriptions call the executing and reviewing side Codex only; identifiers
   walk(root);assert.deepEqual(hits,[],'mixed naming');
   const readme=fs.readFileSync(path.join(root,'README.md'),'utf8');
   assert.match(readme,/^# Codex × Claude 工作流命令包$/m);assert.match(readme,/命令前缀 `\/chatgpt-`.*沿用原名/);
+});
+test('each stage ends with the model it actually used, taken from the runner, never guessed',()=>{
+  const ref=f=>fs.readFileSync(path.join(root,'.claude/skills/chatgpt/references',f),'utf8');
+  assert.match(ref('runner.md'),/模型：Codex <models\.lastRun\.model>/);assert.match(ref('runner.md'),/未报告具体型号，按 Codex 配置/);
+  for(const f of ['review.md','claude-planning.md']){assert.match(ref(f),/模型：Claude </,f);assert.match(ref(f),/never guess|不编造/,f);}
+  assert.match(ref('status.md'),/`models`/);
+  assert.match(fs.readFileSync(path.join(root,'README.zh-CN.md'),'utf8'),/每个阶段结束时显示实际使用的模型/);
 });
