@@ -1,5 +1,7 @@
 # ChatGPT × Claude 工作流命令包
 
+[![离线回归](https://github.com/AlexKuai/chatgpt-claude-workflow-kit/actions/workflows/test.yml/badge.svg)](https://github.com/AlexKuai/chatgpt-claude-workflow-kit/actions/workflows/test.yml)
+
 这是一个放在项目里使用的 Claude Code 命令包，让 Codex（ChatGPT）和 Claude 分工完成同一个任务：
 
 - **实现和修改**都由 Codex 完成。
@@ -56,4 +58,9 @@
 
 - [README.zh-CN.md](README.zh-CN.md)：完整说明。依次介绍安装与升级、Manual 和 Auto 两种模式、八步操作、问答与恢复、命令速查、数据与限制，以及运行中断后的处理。
 - [CHANGELOG.md](CHANGELOG.md)：各版本的更新记录。
-- [VALIDATION.md](VALIDATION.md)：验证方法和结果。离线回归测试用 `node --test validation/*.test.mjs` 运行，不调用真实的 Codex。
+- [VALIDATION.md](VALIDATION.md)：当前验证状态、仍未验证的项目和历史记录。离线回归测试用 `node --test validation/*.test.mjs` 运行，不调用真实的 Codex。
+- [MANUAL-TEST.md](MANUAL-TEST.md)：需要在 Claude Code 界面中人工检查的项目（问题卡片、权限框、浏览器验收等）的实机验收步骤。
+
+## 许可证
+
+[MIT](LICENSE)

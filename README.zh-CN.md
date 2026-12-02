@@ -1,6 +1,6 @@
 # Codex 规划与实现，Claude 交互评审：项目本地命令包
 
-本版提供独立的 `/chatgpt-*` 和 `/claude-review-*` 命令。Codex 负责需求规划、实现和修改；Claude Code 当前模型负责协调、问题卡片和评审。适用于普通项目文件夹中的代码、文档、配置和混合交付物，不要求存在或安装 Git。
+本版提供独立的 `/chatgpt-*` 和 `/claude-review-*` 命令。规划可由 Codex 或 Claude 编写、另一方评审；实现和修改都由 Codex 完成；Claude Code 当前模型负责协调、问题卡片和评审。适用于普通项目文件夹中的代码、文档、配置和混合交付物，不要求存在或安装 Git。
 
 本版提供 18 个中文命令入口，统一必填和可选参数提示，并增强网页交互成果的 Playwright MCP 验收；保留会话绑定、问答保存与恢复、评审交接机制。本文只描述当前行为，各版本的变更见 [CHANGELOG.md](CHANGELOG.md)。
 
@@ -26,6 +26,8 @@ Claude Code 自身的 “Jump to bottom”“auto mode on” 等界面文案不�
     scripts/permission-gate.mjs
     scripts/runtime-questions.mjs
     scripts/output-view.mjs
+    scripts/kit-manifest.mjs
+    kit-manifest.json
     skills/chatgpt/SKILL.md
     skills/chatgpt/references/
     skills/chatgpt-new/SKILL.md
@@ -34,6 +36,9 @@ Claude Code 自身的 “Jump to bottom”“auto mode on” 等界面文案不�
     skills/claude-review-plan/SKILL.md
     skills/claude-review-result/SKILL.md
     skills/claude-review/SKILL.md
+    skills/claude-new/SKILL.md
+    skills/claude-plan/SKILL.md
+    skills/claude-revise-plan/SKILL.md
 ```
 
 每个 Skill 就是一个斜杠命令，不需要另建 `.claude/commands`。输入 `/chatgpt-` 或 `/claude-review-` 可筛选命令；实际菜单加载依赖 Claude Code。[官方 Skills 说明](https://code.claude.com/docs/en/skills)
@@ -60,7 +65,7 @@ codex login status
 claude
 ```
 
-`doctor` 检查 Node、Codex 路径和版本，并显示扫描规则与可选 Git 状态，不调用模型，不验证模型权限或登录计费。应确认 Codex CLI 使用你希望的 ChatGPT 登录；如果 CLI 使用 API 计费，本包不会自动改成订阅计费。
+`doctor` 检查 Node、Codex 路径和版本，并显示扫描规则与可选 Git 状态，不调用模型，不验证模型权限或登录计费。它还按 `.claude/kit-manifest.json` 核对本包文件：缺文件或文件与清单不符（例如只复制了部分新版文件）时提示重新完整复制；本包目录中清单以外的旧文件只作提示。应确认 Codex CLI 使用你希望的 ChatGPT 登录；如果 CLI 使用 API 计费，本包不会自动改成订阅计费。
 
 Windows 无法找到 Codex 时，可以使用本项目 `.claude/chatgpt-workflow.json` 的 `codexCommand` 配置；详细格式见 [配置说明](.claude/skills/chatgpt/references/internals.md)。不需要改全局 PATH。
 

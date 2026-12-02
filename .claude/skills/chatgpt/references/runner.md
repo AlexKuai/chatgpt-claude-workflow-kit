@@ -11,6 +11,7 @@ Every entry reads this file. It covers the rules that apply to all actions; each
 | [execution.md](execution.md) | approve / implement / fix, or presenting `delivery` |
 | [resume.md](resume.md) | /chatgpt-resume, `threadLost`, first-planning recovery |
 | [review.md](review.md) | Claude plan/result review, or resume returns `resumeOwner: claude` |
+| [review-result.md](review-result.md) | Claude result review (with review.md), including a resumed result review |
 | [status.md](status.md) | help and status display |
 | [internals.md](internals.md) | configuration (codexCommand, transport, snapshot rules), state files, legacy upgrade or diagnosing errors |
 
@@ -79,7 +80,7 @@ runner 打印精简结果，完整内容仍在 `state.json` 和各结果文件�
 
 - `status`, `doctor`, `unlock`: `action`. `unlock` is explicit stale-lock recovery only; the runner refuses while recorded processes are alive.
 - `use`: `action`, `task`. Selects an existing task without inference, then stops; `/chatgpt-resume` continues it.
-- doctor 检查 Node/CLI 路径版本、扫描配置及可选 Git 状态；不调用模型。configuration 错误见 [internals.md](internals.md)。
+- doctor 检查 Node/CLI 路径版本、扫描配置及可选 Git 状态；不调用模型。返回的 `kit` 按 `.claude/kit-manifest.json` 核对本包文件：`ok:false` 时列出 `missing`/`changed` 并转述 `note`（请完整复制本包）；`extra` 只是本包目录中清单以外的文件（如旧版遗留），不算失败；`ok:null` 表示没有清单（旧版本）。configuration 错误见 [internals.md](internals.md)。
 
 ## Stop rules
 
