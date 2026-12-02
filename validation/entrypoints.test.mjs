@@ -78,3 +78,9 @@ test('repository pins LF line endings so Windows checkouts keep the documents th
   const attributes=fs.readFileSync(path.join(root,'.gitattributes'),'utf8');
   assert.match(attributes,/^\* text=auto eol=lf$/m);
 });
+test('CI runs the whole offline suite on Windows, Linux and macOS',()=>{
+  const ci=fs.readFileSync(path.join(root,'.github/workflows/test.yml'),'utf8');
+  for(const os of ['windows-latest','ubuntu-latest','macos-latest'])assert.ok(ci.includes(os),os);
+  assert.match(ci,/node --test validation\/\*\.test\.mjs/);assert.match(ci,/shell: bash/);
+  assert.ok(!/secrets\./.test(ci),'the offline suite needs no secrets');
+});

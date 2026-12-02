@@ -1,0 +1,29 @@
+name: 离线回归
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / Node ${{ matrix.node }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+        node: ['20', '22']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      # bash 展开通配符：Windows 的 pwsh 不展开，Node 20 的 --test 也不接受 glob。
+      # 测试使用 validation/ 下的 fake Codex，不需要任何密钥或真实账号。
+      - name: node --test
+        shell: bash
+        run: node --test validation/*.test.mjs

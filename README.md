@@ -1,5 +1,7 @@
 # ChatGPT × Claude 工作流命令包
 
+[![离线回归](https://github.com/AlexKuai/chatgpt-claude-workflow-kit/actions/workflows/test.yml/badge.svg)](https://github.com/AlexKuai/chatgpt-claude-workflow-kit/actions/workflows/test.yml)
+
 这是一个放在项目里使用的 Claude Code 命令包，让 Codex（ChatGPT）和 Claude 分工完成同一个任务：
 
 - **实现和修改**都由 Codex 完成。
