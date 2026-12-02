@@ -91,3 +91,13 @@ test('CI runs the whole offline suite on Windows, Linux and macOS',()=>{
   assert.match(ci,/node --test validation\/\*\.test\.mjs/);assert.match(ci,/shell: bash/);
   assert.ok(!/secrets\./.test(ci),'the offline suite needs no secrets');
 });
+test('validation docs lead with the current state and a manual checklist for what tests cannot see',()=>{
+  const read=f=>fs.readFileSync(path.join(root,f),'utf8');
+  const validation=read('VALIDATION.md'),current=validation.indexOf('## 当前状态'),history=validation.indexOf('# 历史记录');
+  assert.ok(current>0&&current<history,'current state comes before the history');
+  assert.match(validation.slice(current,history),/\(MANUAL-TEST\.md\)/);
+  const manual=read('MANUAL-TEST.md');
+  for(const id of ['M1','M2','M3','M4','M5','M6','M7','M8'])assert.ok(manual.includes(`## ${id} `),id);
+  for(const text of ['/chatgpt-resume','/claude-review-result','/chatgpt-fix','/claude-new','kit.ok'])assert.ok(manual.includes(text),text);
+  assert.match(read('README.md'),/\(MANUAL-TEST\.md\)/);
+});

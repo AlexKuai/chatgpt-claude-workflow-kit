@@ -2,6 +2,17 @@
 
 新版在上。README 只描述当前行为；这里保留各版本当时的说明原文，其中部分内容已被后续版本修改。
 
+## 2026-12-02 文档一致性、CI、评审文档拆分与本包文件清单
+
+命令和流程不变。
+
+- `README.zh-CN.md` 开头说明两条规划路线；评审交接按计划作者推荐 `/claude-revise-plan` 或 `/chatgpt-revise-plan`。
+- 新增 MIT 许可证，以及在 Windows、Ubuntu、macOS × Node 20、22 上运行离线回归的 GitHub Actions。
+- 成果评审专用规则（代码评审、Playwright 验收、检查覆盖与验证记录）原样移到 `references/review-result.md`。计划评审不再读取这些规则，每次少读约 10KB；成果评审照常读取。
+- 新增 `.claude/kit-manifest.json`：`/chatgpt-doctor` 返回 `kit` 字段，核对本包文件是否完整、是否同一版本；清单以外的旧文件只作提示，项目自己的 Skill 不检查。维护者改动本包文件后，运行 `node validation/update-manifest.mjs` 更新清单。
+- 修复：Codex 运行期间检查本包文件是否被改动时，漏掉了 `claude-new`、`claude-plan`、`claude-revise-plan` 三个入口。
+- `VALIDATION.md` 开头改为“当前状态”，汇总仍然有效的未验证项；新增 `MANUAL-TEST.md` 实机验收清单。
+
 ## 2026-12-02 新增首页 README.md
 
 命令和流程不变。
