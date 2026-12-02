@@ -1,6 +1,6 @@
 ---
 name: chatgpt-review-plan
-description: 让 ChatGPT（Codex）在只读沙箱中评审当前计划并保存意见。
+description: 让 Codex 在只读沙箱中评审当前计划并保存意见。
 argument-hint: "[关注点]"
 hooks:
   PreToolUse:

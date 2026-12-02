@@ -203,7 +203,7 @@ test('the documents describe the recovery card, its limits and left-behind proce
   assert.match(read('.claude/skills/chatgpt-resume/SKILL.md'),/threadLost[\s\S]*会话恢复卡片/);
   for(const part of ['rebuildThread','threadLost','threadHistory','leftoverProcesses'])assert.ok((read(refs+'resume.md')+read(refs+'codex-run.md')).includes(part),part);
   for(const part of ['threadLost','leftoverProcesses'])assert.ok(read(refs+'status.md').includes(part),part);
-  const readme=read('README.zh-CN.md');assert.match(readme,/不要在 Codex 或 ChatGPT 应用里删除/);assert.match(readme,/残留进程/);
+  const readme=read('README.zh-CN.md');assert.match(readme,/不要在 Codex（应用、网页或 IDE 插件）里删除/);assert.match(readme,/残留进程/);
 });
 test('exec transport still refuses a conversation that changes its UUID, also while rebuilding',async t=>{
   const p=kit(t),{execute}=await import('../.claude/scripts/chatgpt-workflow.mjs'),fake=path.join(p.parent,'exec-fake.mjs');

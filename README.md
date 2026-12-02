@@ -1,8 +1,8 @@
-# ChatGPT × Claude 工作流命令包
+# Codex × Claude 工作流命令包
 
 [![离线回归](https://github.com/AlexKuai/chatgpt-claude-workflow-kit/actions/workflows/test.yml/badge.svg)](https://github.com/AlexKuai/chatgpt-claude-workflow-kit/actions/workflows/test.yml)
 
-这是一个放在项目里使用的 Claude Code 命令包，让 Codex（ChatGPT）和 Claude 分工完成同一个任务：
+这是一个放在项目里使用的 Claude Code 命令包，让 Codex 和 Claude 分工完成同一个任务：
 
 - **实现和修改**都由 Codex 完成。
 - **规划**可以交给 Codex，也可以由 Claude 编写；计划写好后由另一方评审。
@@ -12,12 +12,14 @@
 
 完整说明见 **[README.zh-CN.md](README.zh-CN.md)**。
 
+> 命令前缀 `/chatgpt-`、任务目录 `.chatgpt-workflow/` 和仓库名沿用原名，不影响使用；说明中统一称执行和评审的一方为 Codex。
+
 ## 两条工作流程
 
 | 路线 | 流程 |
 | --- | --- |
 | 默认：Codex 规划，Claude 评审计划 | `/chatgpt-new` → `/claude-review-plan` → `/chatgpt-revise-plan`（按需）→ `/chatgpt-implement` → `/claude-review-result` → `/chatgpt-fix` |
-| Claude 规划，ChatGPT 评审计划 | `/claude-new` → `/chatgpt-review-plan` → `/claude-revise-plan`（按需）→ 之后与默认流程相同 |
+| Claude 规划，Codex 评审计划 | `/claude-new` → `/chatgpt-review-plan` → `/claude-revise-plan`（按需）→ 之后与默认流程相同 |
 
 两条路线作用在同一份计划上，可以混用。各步的评审都可以跳过：没评审就实现时，会先弹出卡片，让你选择先评审还是直接继续。
 
@@ -40,7 +42,7 @@
 | `/chatgpt-revise-plan [修改重点]` | 让 Codex 根据已保存的计划评审修改计划。 |
 | `/claude-new <需求描述>` | 根据需求自动命名并创建任务，由 Claude 规划和问答。 |
 | `/claude-plan [补充需求或讨论内容]` | 由 Claude 为当前任务补充需求或重新规划。 |
-| `/chatgpt-review-plan [关注点]` | 让 ChatGPT（Codex）在只读沙箱中评审当前计划并保存意见。 |
+| `/chatgpt-review-plan [关注点]` | 让 Codex 在只读沙箱中评审当前计划并保存意见。 |
 | `/claude-revise-plan [修改重点]` | 由 Claude 根据已保存的计划评审修改计划。 |
 | `/chatgpt-implement` | 授权 Codex 执行当前计划；未评审时可选择先评审或跳过。 |
 | `/claude-review-result [关注点或验证要求]` | 使用 Claude 评审实现成果（代码、文档等），网页交互另用 Playwright MCP 验证。 |

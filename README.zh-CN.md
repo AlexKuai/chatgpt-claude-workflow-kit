@@ -65,7 +65,7 @@ codex login status
 claude
 ```
 
-`doctor` 检查 Node、Codex 路径和版本，并显示扫描规则与可选 Git 状态，不调用模型，不验证模型权限或登录计费。它还按 `.claude/kit-manifest.json` 核对本包文件：缺文件或文件与清单不符（例如只复制了部分新版文件）时提示重新完整复制；本包目录中清单以外的旧文件只作提示。应确认 Codex CLI 使用你希望的 ChatGPT 登录；如果 CLI 使用 API 计费，本包不会自动改成订阅计费。
+`doctor` 检查 Node、Codex 路径和版本，并显示扫描规则与可选 Git 状态，不调用模型，不验证模型权限或登录计费。它还按 `.claude/kit-manifest.json` 核对本包文件：缺文件或文件与清单不符（例如只复制了部分新版文件）时提示重新完整复制；本包目录中清单以外的旧文件只作提示。应确认 Codex CLI 使用你希望的订阅账号登录；如果 CLI 使用 API 计费，本包不会自动改成订阅计费。
 
 Windows 无法找到 Codex 时，可以使用本项目 `.claude/chatgpt-workflow.json` 的 `codexCommand` 配置；详细格式见 [配置说明](.claude/skills/chatgpt/references/internals.md)。不需要改全局 PATH。
 
@@ -135,9 +135,9 @@ Codex 在独立进程中运行，Claude 的工具超时不会结束它；超过�
 - 跳过评审的计划执行过一次后，不会重复执行；只有明确失败且确认没有文件变化时可以重试。其他情况请用 `/claude-review-result`、`/chatgpt-fix` 或 `/chatgpt-plan` 继续。
 - `/chatgpt-fix` 和 `/chatgpt-revise-plan` 以评审报告为输入，仍需要先有对应评审。评审做到一半时，先用 `/chatgpt-resume` 完成。
 
-### 另一条规划路线：Claude 规划，ChatGPT 评审计划
+### 另一条规划路线：Claude 规划，Codex 评审计划
 
-想让 Claude 写计划、ChatGPT 挑毛病时，把规划阶段换成：
+想让 Claude 写计划、Codex 挑毛病时，把规划阶段换成：
 
 1. `/claude-new <需求描述>`：Claude 只读检查项目，必要时用问题卡片问你，然后保存计划和交付目标。已有任务要重新规划用 `/claude-plan [补充说明]`。
 2. `/chatgpt-review-plan [关注点]`：Codex 在只读沙箱中评审计划，不改文件、不改计划，保存结论、发现和需要你决定的问题。
@@ -146,9 +146,9 @@ Codex 在独立进程中运行，Claude 的工具超时不会结束它；超过�
 
 说明：
 
-- 两条路线可以混用，它们作用在同一份计划上。例如 Claude 写的计划也可以 `/claude-review-plan`，或 `/chatgpt-plan` 交给 Codex 重新规划。实现前的评审卡片按计划作者推荐评审方：Claude 写的推荐 ChatGPT 评审，Codex 写的推荐 Claude 评审。
+- 两条路线可以混用，它们作用在同一份计划上。例如 Claude 写的计划也可以 `/claude-review-plan`，或 `/chatgpt-plan` 交给 Codex 重新规划。实现前的评审卡片按计划作者推荐评审方：Claude 写的推荐 Codex 评审，Codex 写的推荐 Claude 评审。
 - Claude 规划的任务在 Codex 第一次参与（评审、实现或重新规划）时才建立 Codex 会话，runner 会把原始需求、计划、目标和你的回答一并交给它。
-- Claude 编写计划比只做评审多用 Claude 额度；ChatGPT 评审计划消耗 Codex 额度。
+- Claude 编写计划比只做评审多用 Claude 额度；Codex 评审计划消耗 Codex 额度。
 - Claude 规划做到一半退出，`/chatgpt-resume` 会接着问剩下的问题或重试保存。要放弃这次规划请明确告诉 Claude，原计划和评审不受影响。
 
 ### 第一步：打开 Claude Code
@@ -385,7 +385,7 @@ Skills 使用官方 `${CLAUDE_SESSION_ID}` 传入当前会话身份。恢复 Cla
 
 **不支持用 `/rewind` 回退任务。** 它只回退 Claude 对话和 Claude 自己写的文件；任务阶段、评审、批准、已提交的回答、Codex 对话和 Codex 改的成果都不变，运行中的 Codex 也不会停。改计划用 `/chatgpt-plan`。用过 `/rewind` 后先运行 `/chatgpt-status`，不要直接重发 `/chatgpt-new`（会另建任务并改绑会话）或 `/chatgpt-implement`（批准仍有效时会再执行一遍）。成果需要回退时，请自己用 Git 或副本留底。
 
-恢复不重跑实现或修复，也不把项目文件恢复到历史时刻。先查看当前成果，再发对应阶段命令。Codex UUID 不可访问时报告错误，不静默换模型、重建会话或创建新任务。**任务没结束前，不要在 Codex 或 ChatGPT 应用里删除或占用对应会话**；需要时用 `/chatgpt-status` 查看它的 UUID。失败的实现可能已有部分修改，应先检查实际文件。
+恢复不重跑实现或修复，也不把项目文件恢复到历史时刻。先查看当前成果，再发对应阶段命令。Codex UUID 不可访问时报告错误，不静默换模型、重建会话或创建新任务。**任务没结束前，不要在 Codex（应用、网页或 IDE 插件）里删除或占用对应会话**；需要时用 `/chatgpt-status` 查看它的 UUID。失败的实现可能已有部分修改，应先检查实际文件。
 
 ## 5. 命令速查
 
@@ -398,7 +398,7 @@ Skills 使用官方 `${CLAUDE_SESSION_ID}` 传入当前会话身份。恢复 Cla
 | `/chatgpt-revise-plan [修改重点]` | 让 Codex 根据已保存的计划评审修改计划。 |
 | `/claude-new <需求描述>` | 根据需求自动命名并创建任务，由 Claude 规划和问答。 |
 | `/claude-plan [补充需求或讨论内容]` | 由 Claude 为当前任务补充需求或重新规划。 |
-| `/chatgpt-review-plan [关注点]` | 让 ChatGPT（Codex）在只读沙箱中评审当前计划并保存意见。 |
+| `/chatgpt-review-plan [关注点]` | 让 Codex 在只读沙箱中评审当前计划并保存意见。 |
 | `/claude-revise-plan [修改重点]` | 由 Claude 根据已保存的计划评审修改计划。 |
 | `/chatgpt-implement` | 授权 Codex 执行当前计划；未评审时可选择先评审或跳过。 |
 | `/claude-review-result [关注点或验证要求]` | 使用 Claude 评审实现成果（代码、文档等），网页交互另用 Playwright MCP 验证。 |
@@ -493,6 +493,6 @@ node --test validation/*.test.mjs
 - **部分回答**：运行中一次问多题，只回答其中一题也会立即保存；恢复后只问剩余问题。用户明确更正会记录历史。退出 Claude 不等于取消，未回答或超时不算同意。
 - **保存位置**：会话绑定在工作流 sessions 目录；外部 `~/.chatgpt-claude-kit/` 控制目录保存审批记录、运行负责人代次和逐题暂存。任务目录的 `<运行ID>.runtime-questions.json` 保存运行问答、原文答案、更正及终止原因。它们不会写进 Claude 私有聊天文件。归档失败时明确提示并保留外部暂存，后续续接先重试归档；不能以重跑实现替代恢复。
 - **收尾**：Codex 主进程退出后约 2 秒内收尾，不等它留下的后台进程（例如插件更新的 `git clone`）。**残留进程**不会被结束，但会在状态中说明；实现和修复还会在交付记录中警告，因为它之后仍可能改动文件。
-- **会话被删除**：在 Codex 或 ChatGPT 应用中删除任务的会话后，命令会明确说明原因，并保持任务状态不变。运行 `/chatgpt-resume`，可选择重建 Codex 会话（推荐）或重试原会话。重建不会重跑实现；丢失的只有旧的 Codex 对话。升级前因会话丢失而卡住的任务同样适用；旧版已作废的批准和评审不会自动找回。
+- **会话被删除**：在 Codex（应用、网页或 IDE 插件）中删除任务的会话后，命令会明确说明原因，并保持任务状态不变。运行 `/chatgpt-resume`，可选择重建 Codex 会话（推荐）或重试原会话。重建不会重跑实现；丢失的只有旧的 Codex 对话。升级前因会话丢失而卡住的任务同样适用；旧版已作废的批准和评审不会自动找回。
 - **会话被占用**：在应用中打开任务的会话可能使命令失败，关闭后重试即可。
 - **任务文件被占用**：Windows 上，`state.json` 等文件被其他程序短暂打开时（查看状态、编辑器、杀毒软件），运行不会失败或中断。保存最多等约 10 秒；一直被占用时会指明文件和处理办法，不会重新执行。请不要长时间独占打开 `.chatgpt-workflow` 中的文件。

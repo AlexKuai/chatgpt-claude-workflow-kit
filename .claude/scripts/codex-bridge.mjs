@@ -20,8 +20,8 @@ const rpcError=(code,message)=>Object.assign(new Error(message),{rpcCode:code});
 // Only Codex's explicit answer about this very conversation counts; any other failure stays an ordinary failure.
 export function threadError(error,threadId){
   const text=error.message;
-  if(text.includes(`no rollout found for thread id ${threadId}`))return Object.assign(new Error(`Codex 中找不到本任务的会话（UUID ${threadId}），可能已在 Codex 或 ChatGPT 应用中删除。没有启动执行，任务状态已还原：计划、批准、评审和已保存的回答都在。请运行 /chatgpt-resume，选择重建 Codex 会话，或在 Codex 中找回后重试原会话。原始错误：${text}`),{threadLost:true});
-  if(/already has an active writer/.test(text))return new Error(`本任务的 Codex 会话正被占用，没有启动执行。请关闭 Codex 或 ChatGPT 应用中打开的这个会话后重试。原始错误：${text}`);
+  if(text.includes(`no rollout found for thread id ${threadId}`))return Object.assign(new Error(`Codex 中找不到本任务的会话（UUID ${threadId}），可能已在 Codex（应用、网页或 IDE 插件）中删除。没有启动执行，任务状态已还原：计划、批准、评审和已保存的回答都在。请运行 /chatgpt-resume，选择重建 Codex 会话，或在 Codex 中找回后重试原会话。原始错误：${text}`),{threadLost:true});
+  if(/already has an active writer/.test(text))return new Error(`本任务的 Codex 会话正被占用，没有启动执行。请关闭 Codex（应用、网页或 IDE 插件）中打开的这个会话后重试。原始错误：${text}`);
   return error;
 }
 // Called once Codex really uses the conversation: an unchanged one was not lost, a rebuilt one replaces the old.

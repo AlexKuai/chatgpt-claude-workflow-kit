@@ -74,7 +74,7 @@ test('an interrupted save is retried from the saved draft without resending the 
   assert.equal(saved.plan.author,'claude');assert.match(fs.readFileSync(saved.paths.plan,'utf8'),/检查登录代码/);
 });
 
-test('ChatGPT reviews the Claude plan read-only in a new Codex conversation; approval and implementation follow the normal gates',async t=>{
+test('Codex reviews the Claude plan read-only in a new Codex conversation; approval and implementation follow the normal gates',async t=>{
   const p=fixture(t);await p.planned();
   await assert.rejects(p.run({action:'codex-review-plan'},{verdict:'maybe'}),/Invalid plan review response/);
   assert.equal(p.state(await p.run({action:'status'})).reviews.plan,undefined,'an invalid review is not saved');
@@ -104,7 +104,7 @@ test('a Claude plan can be implemented straight away; the first Codex turn start
   const call=p.calls().at(-1);assert.ok(!call.args.includes('resume'));assert.match(call.text,/Original user requirements:\n修复登录错误密码校验/);
 });
 
-test('Claude revision keeps the ChatGPT review only while the delivery goal is unchanged',async t=>{
+test('Claude revision keeps the Codex review only while the delivery goal is unchanged',async t=>{
   const p=fixture(t);await p.planned();
   await assert.rejects(p.run({action:'plan-start',kind:'revise'}),/current plan review is required/);
   await p.run({action:'codex-review-plan'},review());

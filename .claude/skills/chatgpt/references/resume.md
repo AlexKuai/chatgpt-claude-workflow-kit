@@ -19,7 +19,7 @@ A NEW recap turn started by `resume` is **read-only**, including in a conversati
 
 ## 会话恢复卡片
 
-Codex 会话可能在 Codex 或 ChatGPT 应用中被删除。runner 会报告“找不到本任务的会话”，并记录 `threadLost`。此时没有启动执行，任务状态已还原。
+Codex 会话可能在 Codex（应用、网页或 IDE 插件）中被删除。runner 会报告“找不到本任务的会话”，并记录 `threadLost`。此时没有启动执行，任务状态已还原。
 
 - 命令遇到该错误时：说明原因，请用户运行 `/chatgpt-resume`，不自动重试或重建。
 - `/chatgpt-resume` 先用 `status` 查看；有 `threadLost`，或本次 resume 报告该错误时，用 AskUserQuestion 问一次：
@@ -29,7 +29,7 @@ Codex 会话可能在 Codex 或 ChatGPT 应用中被删除。runner 会报告“
 - `rebuildThread` 只能来自用户本次的明确选择，模型不得自行决定，也不得用于其他错误。没有 `threadLost` 时 runner 会拒绝。
 - 重建成功后按返回状态继续：未完成的评审或问答照常恢复，已保存但未发送的答案重新发送；不自动实现或修复。告诉用户计划、评审和批准不变，可以重发原命令。
 - 旧版本留下的 `implementing` 阶段同样适用：先 resume 一次，由 runner 确认会话确实不存在，再弹卡片。
-- 提示“正被占用”时：请用户关闭 Codex 或 ChatGPT 应用中打开的该会话后重试，不重建。
+- 提示“正被占用”时：请用户关闭 Codex（应用、网页或 IDE 插件）中打开的该会话后重试，不重建。
 
 会话丢失的判定：`thread/resume`（exec 为启动会话前的错误输出）明确返回 `no rollout found for thread id <本任务 UUID>` 时，没有启动回合。runner 把本次动作改过的阶段、版本、批准、评审、执行轮次和 delivery 还原，保留失败记录与已保存的回答，并写入 `threadLost`（UUID、时间、动作、runId）。其他错误按普通失败处理。重建后的新 UUID 在回合启动时写入，旧 UUID 进入 `threadHistory`，`threadLost` 清除；在此之前失败可再次重建。原会话恢复成功也会清除 `threadLost`。runner 从不自动重建。
 
