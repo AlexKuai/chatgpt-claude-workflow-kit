@@ -38,7 +38,9 @@ export function kit(t,{config={},mode='default'}={}){
     const h=await hook({command},over);if(h?.permissionDecision!=='ask')throw Error('hook did not ask: '+JSON.stringify(h));
     return argv([...h.updatedInput.command.matchAll(/"([^"]*)"|(\S+)/g)].map(m=>m[1]??m[2]).slice(2));
   };
-  const captured=()=>fs.existsSync(capture)?fs.readFileSync(capture,'utf8').trim().split('\n').map(JSON.parse):[];
+  // Polled while the fake app-server may still be appending: every record ends with a newline, so a last piece without
+  // one is still being written and is left for the next read.
+  const captured=()=>fs.existsSync(capture)?fs.readFileSync(capture,'utf8').split('\n').slice(0,-1).filter(Boolean).map(JSON.parse):[];
   const responses=()=>captured().filter(c=>c.kind==='approval-response').map(c=>c.response);
   const plan=async scenario=>call({action:'new',task:'demo',text:'实现功能'},scenario);
   const approved=async()=>{
