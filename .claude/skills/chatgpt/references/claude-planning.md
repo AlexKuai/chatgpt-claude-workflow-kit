@@ -40,7 +40,7 @@
 
 ## 修订（`/claude-revise-plan`）
 
-读 `sourceReviewFile`（通常是 ChatGPT 的评审）、当前 plan.md、原始需求和已保存问答。逐条核实每个发现：接受的改进计划，不接受的说明理由，并把“接受 / 不接受及原因”写进计划正文的一节。评审中的“需要用户决定的问题”用问答协议问用户，不替用户决定。新增需求或范围变化要提问确认。
+读 `sourceReviewFile`（通常是 Codex 的评审）、当前 plan.md、原始需求和已保存问答。逐条核实每个发现：接受的改进计划，不接受的说明理由，并把“接受 / 不接受及原因”写进计划正文的一节。评审中的“需要用户决定的问题”用问答协议问用户，不替用户决定。新增需求或范围变化要提问确认。
 
 交付目标（`contract`）不变时，原评审继续有效，可以直接 `/chatgpt-implement`（返回 `reviewCarriedOver: true`）。目标有任何变化都需要重新评审：推荐 `/chatgpt-review-plan`，也可以在实现前的卡片中选择跳过。
 
@@ -48,5 +48,5 @@
 
 保存成功后展示任务 ID、计划版本、交付目标摘要和 plan.md 路径，然后停下，不自动评审或实现。下一步：
 
-- 新计划：推荐 `/chatgpt-review-plan` 让 ChatGPT 评审；也可以直接 `/chatgpt-implement`，会出现评审选择卡片。
+- 新计划：推荐 `/chatgpt-review-plan` 让 Codex 评审；也可以直接 `/chatgpt-implement`，会出现评审选择卡片。
 - 沿用评审的修订：`/chatgpt-implement`。

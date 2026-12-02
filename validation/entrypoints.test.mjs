@@ -103,3 +103,14 @@ test('validation docs lead with the current state and a manual checklist for wha
   for(const text of ['/chatgpt-resume','/claude-review-result','/chatgpt-fix','/claude-new','kit.ok'])assert.ok(manual.includes(text),text);
   assert.match(read('README.md'),/\(MANUAL-TEST\.md\)/);
 });
+test('descriptions call the executing and reviewing side Codex only; identifiers keep their original names',()=>{
+  const banned=new RegExp('Chat'+'GPT'),hits=[];
+  const walk=dir=>{for(const e of fs.readdirSync(dir,{withFileTypes:true})){
+    if(e.name==='.git'||e.name==='node_modules')continue;const f=path.join(dir,e.name);
+    if(e.isDirectory())walk(f);else if(/\.(md|mjs|yml|json)$/.test(e.name))
+      fs.readFileSync(f,'utf8').split('\n').forEach((line,i)=>{if(banned.test(line))hits.push(`${path.relative(root,f)}:${i+1}`);});
+  }};
+  walk(root);assert.deepEqual(hits,[],'mixed naming');
+  const readme=fs.readFileSync(path.join(root,'README.md'),'utf8');
+  assert.match(readme,/^# Codex × Claude 工作流命令包$/m);assert.match(readme,/命令前缀 `\/chatgpt-`.*沿用原名/);
+});

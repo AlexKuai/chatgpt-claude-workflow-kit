@@ -43,7 +43,7 @@ function parsePlanReview(raw){
   }catch(e){throw Error(`Invalid plan review response: ${e.message}. 评审未保存；原始输出在任务目录，可重新 /chatgpt-review-plan。`);}
 }
 function renderPlanReview(r){
-  const lines=['# ChatGPT 计划评审','',`结论：${VERDICTS[r.verdict]}（${r.verdict}）`,'',r.summary.trim()||'（无摘要）',''];
+  const lines=['# Codex 计划评审','',`结论：${VERDICTS[r.verdict]}（${r.verdict}）`,'',r.summary.trim()||'（无摘要）',''];
   lines.push('## 发现','');
   if(!r.findings.length)lines.push('无。','');
   for(const x of r.findings)lines.push(`### ${x.id}（${SEVERITIES[x.severity]}）${x.section?` — ${x.section}`:''}`,'',`问题：${x.problem}`,'',`建议：${x.suggestion||'无'}`,'');

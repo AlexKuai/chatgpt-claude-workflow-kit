@@ -70,14 +70,14 @@
 | --- | --- |
 | `/claude-new` 不启动 Codex，requestId 重放返回同一任务，resume 不调用 Codex | 新建与重放 |
 | 问题未答完不能保存计划；交付目标用同一套规则校验；草稿可省略正文重试；完成后的相同保存可重试、不同内容被拒 | 问答与保存、草稿重试 |
-| ChatGPT 评审在只读沙箱运行，第一次调用新建会话，之后沿用；无效输出不保存；评审后批准与实现走原门禁 | 计划评审 |
+| Codex 评审在只读沙箱运行，第一次调用新建会话，之后沿用；无效输出不保存；评审后批准与实现走原门禁 | 计划评审 |
 | 未评审的 Claude 计划只能经 `withoutReview` 实现；首个 Codex 回合收到原始需求 | 跳过评审 |
 | Claude 修订：目标不变沿用评审，目标变化需要重新评审 | 修订 |
 | Claude 规划、Claude 评审、Codex 规划互斥；Codex 规划使 Claude 规划票据失效；计划被外部改变时票据过期 | 互斥、过期 |
 | 放弃 Claude 规划后原计划和评审仍可用 | 放弃 |
 | 成果未评审时 Claude 重新规划给出与 Codex 规划相同的提示并记录 reviewAtPlanning | 成果评审提示 |
 | Codex 规划的旧任务行为不变；Codex 也可评审 Codex 计划，revise-plan 标明评审方 | 兼容 |
-| 新内部动作免弹框；真实 runner 进程中 Claude 规划不进 worker、ChatGPT 评审走 app-server worker | 权限 hook、进程 |
+| 新内部动作免弹框；真实 runner 进程中 Claude 规划不进 worker、Codex 评审走 app-server worker | 权限 hook、进程 |
 
 变异检查：修订沿用评审的目标比较、保存前的未答问题检查、票据基线检查、规划期间的批准拦截、Claude 任务新建会话的条件，逐一改坏后均被新测试发现（基线检查最初没有测试，补测试后确认）。
 

@@ -1,6 +1,6 @@
 ---
 name: claude-revise-plan
-description: 由 Claude 根据已保存的计划评审（通常来自 ChatGPT）修改计划。
+description: 由 Claude 根据已保存的计划评审（通常来自 Codex）修改计划。
 argument-hint: "[修改重点]"
 disable-model-invocation: true
 hooks:
