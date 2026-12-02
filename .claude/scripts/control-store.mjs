@@ -14,9 +14,12 @@ export const within=(parent,child)=>{const r=path.relative(key(path.resolve(pare
 export const samePath=(a,b)=>key(path.resolve(a))===key(path.resolve(b));
 // Windows reports a file another process is replacing or reading as busy; that is nearly always brief.
 export const isBusy=e=>['EPERM','EBUSY','EACCES'].includes(e.code);
-export function whenFree(action,attempts=40){
-  for(let attempt=0;;attempt++)try{return action();}catch(e){
-    if(attempt>=attempts||!isBusy(e))throw e;
+// Retries for about `ms` milliseconds (0 = no retry). Bounded by time rather than attempts: each 25 ms pause can last
+// much longer on some systems (about 70 ms on macOS CI), which used to stretch the documented 10 s wait to 35 s.
+export function whenFree(action,ms=1000){
+  const end=performance.now()+ms;
+  for(;;)try{return action();}catch(e){
+    if(!isBusy(e)||performance.now()>=end)throw e;
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,25);
   }
 }

@@ -145,18 +145,18 @@ const now=()=>new Date().toISOString();
 const read=f=>whenFree(()=>fs.readFileSync(f,'utf8'));
 const json=f=>JSON.parse(read(f).replace(/^\uFEFF/,''));
 const fail=m=>{throw new Error(m);};
-// About 10 s once; while a file stays unusable, later saves of the same run wait about 1 s each.
-let patience=400;
+// About 10 s once; while a file stays unusable, later saves of the same run wait about 1 s each (milliseconds).
+let patience=10000;
 function atomic(file,value) {
   const temp=`${file}.${crypto.randomUUID()}.tmp`;
   let replacing=false;
   try {
     fs.writeFileSync(temp,value,{flag:'wx',mode:0o600});replacing=!fs.existsSync(file)||fs.lstatSync(file).isFile();
-    whenFree(()=>fs.renameSync(temp,file),replacing?patience:0);patience=400;
+    whenFree(()=>fs.renameSync(temp,file),replacing?patience:0);patience=10000;
   }catch(e){
     try{fs.rmSync(temp,{force:true});}catch{/* the reason below matters more */}
     if(!replacing||!isBusy(e))throw e;
-    patience=40;
+    patience=1000;
     throw Object.assign(new Error(`无法保存 ${file}：文件被其他程序占用，或没有写入权限（已重试）。如有执行，它可能已经完成，输出文件在任务目录。请关闭占用它的程序，用 /chatgpt-status 和实际文件核对，不要直接重新执行。原始错误：${e.message}`),{code:e.code});
   }
 }

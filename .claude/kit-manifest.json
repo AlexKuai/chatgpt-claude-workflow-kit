@@ -2,9 +2,9 @@
  "version": "2026-12-02",
  "files": {
   "scripts/app-server-client.mjs": "608b98db1cccc42f9ecd45669305ec9978c872d3c30c7904f118cf434aec4894",
-  "scripts/chatgpt-workflow.mjs": "e5b6e86d3ece46a0f40707dca55511072effef4a904198a090490602fd1c8acd",
+  "scripts/chatgpt-workflow.mjs": "158eb58a03d036210ec7e6f90640fba872bcfcd6821d84dfeaa4723a2b8bf8e9",
   "scripts/codex-bridge.mjs": "213ba7681416c6b84d8b2b2d90959e8350483c1b71631bbe853e3cca811b65a3",
-  "scripts/control-store.mjs": "19a30762a6ef3f67c3d6990a1ce397e7edd89819430bd877e5965ed748c06a49",
+  "scripts/control-store.mjs": "4e0646bcfb78ce80b00964da6e341e6486ceecd86da26a27344b793b202b44b3",
   "scripts/file-snapshot.mjs": "48f06917f4793939ab6a5393d5992df2b105b720230110b07e1615f83c603270",
   "scripts/goal-contract.mjs": "5b841e07e9cb288e5d6a9a1ff27f81348908bfb88237e9aea7ece98b725c1a35",
   "scripts/kit-manifest.mjs": "bf514f413e586c00f8c93f12db55fc310d348fd1087ed2db441fb76689312c6f",

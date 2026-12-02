@@ -263,3 +263,12 @@ test('processes racing to reclaim the same stale lock still run one at a time',{
   assert.equal(spans.length,4);for(let i=1;i<spans.length;i++)assert.ok(spans[i][0]>=spans[i-1][1],'two processes held the lock at once');
   assert.equal(fs.existsSync(lock),false);assert.equal(fs.existsSync(lock+'.reclaim'),false);
 });
+test('waiting for a busy file is bounded by time, not by attempts, so every platform waits about as long',async()=>{
+  const {whenFree}=await import('../.claude/scripts/control-store.mjs');
+  const busy=()=>{throw Object.assign(Error('busy'),{code:'EBUSY'});};
+  let at=Date.now();assert.throws(()=>whenFree(busy,1000),/busy/);const ms=Date.now()-at;
+  assert.ok(ms>=1000&&ms<3000,`waited ${ms} ms for a 1000 ms limit`);
+  at=Date.now();assert.throws(()=>whenFree(busy),/busy/);assert.ok(Date.now()-at<3000,'the default stays about 1 s');
+  let tries=0;assert.throws(()=>whenFree(()=>{tries++;busy();},0),/busy/);assert.equal(tries,1,'0 means no retry');
+  tries=0;assert.throws(()=>whenFree(()=>{tries++;throw Object.assign(Error('gone'),{code:'ENOENT'});},1000),/gone/);assert.equal(tries,1,'other errors are not retried');
+});
