@@ -108,13 +108,17 @@ test('a whole workflow runs while other processes keep reading the state file',{
   await stop();clean(p);
 });
 test('a program holding the state file exclusively for seconds does not fail a run',{timeout:120000,skip:process.platform!=='win32'},async t=>{
-  const p=kit(t);await p.approved();const file=path.join(taskDir(p),'state.json');
-  // The step outlasts PowerShell's start-up (several seconds when cold on CI), so the holder always meets the run.
-  const run=p.call({action:'implement'},{steps:[{delay:6000}]}).then(value=>({value,at:Date.now()}),error=>({error,at:Date.now()}));
+  const p=kit(t);await p.approved();const file=path.join(taskDir(p),'state.json'),ready=path.join(p.parent,'holder-ready');
+  // The fake Codex turn waits until the holder really has the file, so neither PowerShell's start-up time nor a
+  // momentary conflict with the runner decides the outcome; the holder retries opening for up to 20 s.
+  const run=p.call({action:'implement'},{steps:[{untilFile:ready}]}).then(value=>({value,at:Date.now()}),error=>({error,at:Date.now()}));
   assert.ok(await until(()=>turns(p)===2));
-  const holder=spawn('powershell',['-NoProfile','-Command',`$f=[IO.File]::Open('${file}','Open','Read','None');'held';Start-Sleep -Seconds 6;$f.Close()`],{windowsHide:true});
-  t.after(()=>holder.kill());let held=0,released=0;holder.stdout.on('data',()=>{held=held||Date.now();});holder.on('exit',()=>{released=Date.now();});
-  const r=await run;assert.ok(held,'the file was never held');
+  const started=Date.now();
+  const holder=spawn('powershell',['-NoProfile','-Command',`$end=(Get-Date).AddSeconds(20);while($true){try{$f=[IO.File]::Open('${file}','Open','Read','None');break}catch{if((Get-Date) -gt $end){throw};Start-Sleep -Milliseconds 50}};'held';Start-Sleep -Seconds 6;$f.Close()`],{windowsHide:true});
+  t.after(()=>holder.kill());let held=0,released=0,stderr='';
+  holder.stdout.on('data',()=>{if(!held){held=Date.now();fs.writeFileSync(ready,'');}});holder.stderr.on('data',d=>{stderr+=d;});holder.on('exit',()=>{released=Date.now();});
+  const r=await run;assert.ok(held,`the file was never held (PowerShell ran ${Date.now()-started} ms): ${stderr}`);
+  t.diagnostic(`PowerShell held the file ${held-started} ms after it was started`);
   assert.ifError(r.error);assert.equal(r.value.phase,'needs-code-review');
   await until(()=>released);assert.ok(r.at>=held+5500,'the run must have met the held file');
   assert.equal(load(p).lastRun.status,'completed');clean(p);

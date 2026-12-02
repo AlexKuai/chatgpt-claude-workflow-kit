@@ -1,7 +1,9 @@
 name: 离线回归
 
+# push 只在 main 上运行：PR 分支由 pull_request 跑一遍即可，避免同一提交跑两遍、macOS runner 排满后被取消。
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
