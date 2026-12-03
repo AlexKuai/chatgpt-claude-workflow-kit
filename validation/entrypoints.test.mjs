@@ -99,7 +99,7 @@ test('validation docs lead with the current state and a manual checklist for wha
   assert.ok(current>0&&current<history,'current state comes before the history');
   assert.match(validation.slice(current,history),/\(MANUAL-TEST\.md\)/);
   const manual=read('MANUAL-TEST.md');
-  for(const id of ['M1','M2','M3','M4','M5','M6','M7','M8','M9'])assert.ok(manual.includes(`## ${id} `),id);
+  for(const id of ['M1','M2','M3','M4','M5','M6','M7','M8','M9','M10'])assert.ok(manual.includes(`## ${id} `),id);
   for(const text of ['/chatgpt-resume','/claude-review-result','/chatgpt-fix','/claude-new','kit.ok'])assert.ok(manual.includes(text),text);
   assert.match(read('README.md'),/\(MANUAL-TEST\.md\)/);
 });
