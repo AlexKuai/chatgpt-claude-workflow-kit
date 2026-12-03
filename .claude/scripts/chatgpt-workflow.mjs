@@ -189,12 +189,17 @@ function artifact(dir,name,value) {const file=path.join(dir,name);atomic(file,va
 const snapshot=(root,dir)=>captureSnapshot(root,dir?{taskDir:dir}:{});
 // One scan shared by the checks of a single read-only decision; never kept across a Codex turn.
 function snapshotReader(root){let value,error,done=false;return ()=>{if(!done){done=true;try{value=snapshot(root);}catch(e){error=e;}}if(error)throw error;return value;};}
-function staleDetail(root,review,current=snapshot(root)){
-  if(!review.snapshotFile||!fs.existsSync(review.snapshotFile))return '';
-  let before;try{before=json(review.snapshotFile);if(before.hash!==review.repositoryHash)return '';}catch{return '';}
-  const names={added:'新增',deleted:'删除',modified:'修改','type-changed':'类型变化'},changed=diffSnapshots(before,current).filter(c=>!(c.before?.type==='directory'&&c.after?.type==='directory'));
+// What changed since a review's saved snapshot; null when that snapshot cannot be trusted.
+function reviewChanges(review,current){
+  if(!review.snapshotFile||!fs.existsSync(review.snapshotFile))return null;
+  let before;try{before=json(review.snapshotFile);if(before.hash!==review.repositoryHash)return null;}catch{return null;}
+  return {rulesChanged:before.rulesHash!==current.rulesHash,changed:diffSnapshots(before,current).filter(c=>!(c.before?.type==='directory'&&c.after?.type==='directory'))};
+}
+function staleDetail(root,review,current=snapshot(root),found=reviewChanges(review,current)){
+  if(!found)return '';
+  const names={added:'新增',deleted:'删除',modified:'修改','type-changed':'类型变化'},{changed}=found;
   const list=changed.slice(0,20).map(c=>`${c.path}（${names[c.change]}）`).join('、');
-  return `${before.rulesHash!==current.rulesHash?' 扫描规则已变化。':''}${list?` 变化：${list}${changed.length>20?`，另有 ${changed.length-20} 项`:''}。`:''}`;
+  return `${found.rulesChanged?' 扫描规则已变化。':''}${list?` 变化：${list}${changed.length>20?`，另有 ${changed.length-20} 项`:''}。`:''}`;
 }
 function checkReviewEvidence(root,review,getSnapshot=()=>snapshot(root)){
   if(review.evidenceFormat!=='files-v1')fail(`旧评审需要升级为文件快照，请重新运行 /claude-review-${review.kind==='code'?'result':'plan'}；历史记录保留。`);
@@ -500,7 +505,11 @@ function resultReviewState(root,dir,state,getSnapshot=snapshotReader(root)){
   catch{return answer('invalid','成果评审报告缺失或无法读取，请重新 /claude-review-result。');}
   try{
     const current=getSnapshot();
-    if(review.version!==prefix+current.hash||review.repositoryHash!==current.hash)return answer('stale',`成果评审后项目文件或扫描规则有变化。${staleDetail(root,review,current)}`);
+    if(review.version!==prefix+current.hash||review.repositoryHash!==current.hash){
+      // Only new files: every reviewed file is unchanged, so the card may recommend going on with planning.
+      const found=reviewChanges(review,current),onlyAdded=!!found&&!found.rulesChanged&&found.changed.length>0&&found.changed.every(c=>c.change==='added');
+      return {...answer('stale',`成果评审后项目文件或扫描规则有变化。${staleDetail(root,review,current,found)}`),...(onlyAdded?{resultReviewOnlyAdded:true}:{})};
+    }
   }catch(e){return answer('unknown',`无法扫描项目文件，不能判断成果评审是否仍有效：${e.message}`);}
   return answer('current','成果评审与当前计划、执行轮次、报告和文件一致。');
 }
@@ -898,7 +907,7 @@ export async function execute(projectRoot,request,options={}) {
       }
       if(state.plan)context=`\nCurrent plan:\n${read(path.join(dir,'plan.md'))}`+context;
       instruction='Inspect the project directory read-only (Git is optional) and plan in Chinese. Do not implement. Return ONLY JSON matching the supplied schema. If material requirements or tradeoffs need user input, set status=needs_questions, ask 1-3 focused questions with unique IDs, short headers (at most 12 characters), multiSelect boolean and 2-4 meaningful options (label and description); use options=[] only for genuinely open text. Do not invent Other options (Claude UI supplies it), do not ask permission to proceed in these requirement cards, and never treat absent answers as consent. The current Claude session will ask the user and return exact answers. plan may contain a clearly labelled draft or be empty while clarification is pending. Only when requirements are sufficient return status=ready, questions=[] and a full plan including requirements, decisions, acceptance criteria, scope, files, steps and verification. Do not force unnecessary questions when the brief is already clear. For review-guided revisions validate findings and explain accepted/rejected items; ask about material new scope choices.';
-      instruction+=' The read-only restriction applies to THIS planning turn only. The saved plan describes FUTURE execution: never copy temporary instructions such as "本轮仅修订计划" into execution constraints. Return a separate contract with kind investigate (report only, no business-file edits), modify (code/documents/configuration or other artifacts), or investigate-and-modify. Include uniquely identified deliverables, allowedChanges, excludedChanges and acceptanceCriteria. Keep deliverable IDs stable across revisions when their meaning is unchanged. If "排查问题" or similar wording leaves report versus repair ambiguous, ask using the existing questions protocol; do not infer repair authority or silently narrow an explicit repair request to a report. Use existing original requirements and exact saved decisions before asking again. Explicit report-only or repair requests need no redundant scope confirmation. While undecided return contract:null and status:needs_questions. Only ready with a complete contract. The runner renders the goal header; plan contains execution details, not a duplicated goal header. Resolve contradictions through questions or revision; never silently override constraints. Previously saved plans lacking a contract need a newly reviewed plan, not inferred authorization.';
+      instruction+=' The read-only restriction applies to THIS planning turn only. The saved plan describes FUTURE execution: never copy temporary instructions such as "本轮仅修订计划" into execution constraints. Return a separate contract with kind investigate (report only, no business-file edits), modify (code/documents/configuration or other artifacts), or investigate-and-modify. Include uniquely identified deliverables, allowedChanges, excludedChanges and acceptanceCriteria. allowedChanges lists only the files or areas execution may modify, never actions such as reading, searching or reporting; kind investigate requires allowedChanges: [] (its report is saved by the host). Keep deliverable IDs stable across revisions when their meaning is unchanged. If "排查问题" or similar wording leaves report versus repair ambiguous, ask using the existing questions protocol; do not infer repair authority or silently narrow an explicit repair request to a report. Use existing original requirements and exact saved decisions before asking again. Explicit report-only or repair requests need no redundant scope confirmation. While undecided return contract:null and status:needs_questions. Only ready with a complete contract. The runner renders the goal header; plan contains execution details, not a duplicated goal header. Resolve contradictions through questions or revision; never silently override constraints. Previously saved plans lacking a contract need a newly reviewed plan, not inferred authorization.';
       if(state.reviewSession){archiveReview(state,'superseded-planning');persist();saveReviewQuestions(dir,state);}
       if(state.authoring)archiveAuthoring(state,'superseded-planning');
       state.revision++;state.approved=null;state.reviewedRevision=null;state.revisionReview=null;state.ticket=null;state.phase='planning';
@@ -1051,7 +1060,8 @@ export async function dispatch(root,request,{maxWaitMs=540000}={}){
   const result=await waitRun(startRun(root,request,{permissionMode}),maxWaitMs);
   return permissionMode?result:{...result,permissionNotice:'未取得 Claude Code 权限模式，本次 Codex 的越权请求会被自动拒绝。请通过斜杠命令入口运行，以加载权限 hook。'};
 }
-const print=(result,full=false)=>console.log(JSON.stringify(full?result:compactView(result),null,2));
+// One line: indentation alone was a fifth of every printed result. --full keeps the readable layout.
+const print=(result,full=false,action)=>console.log(full?JSON.stringify(result,null,2):JSON.stringify(compactView(result,{action})));
 async function main() {
   const args=process.argv.slice(2);
   if(!args.length||args[0]==='--help'){console.log('用法：node .claude/scripts/chatgpt-workflow.mjs --stdin | --request-file FILE | status | doctor | unlock\n自动新建 JSON: {"action":"new","sessionId":"实际Claude会话ID","requestId":"本次创建UUID","suggestedTask":"login-page","text":"完整需求原文"}\n公开命令：/chatgpt-new <需求描述>；任务ID自动分配。失败重试复用 requestId。底层显式 task 调用保留兼容。\n任务操作必须传入 sessionId；不带 sessionId 的 status 只列出任务。状态目录：.chatgpt-workflow/（或现有旧目录）。模型沿用 Codex 原生选择和当前 Claude 会话配置。');return;}
@@ -1075,7 +1085,7 @@ async function main() {
   const result=await dispatch(root,request);
   // The task records keep what matters; a consumed request file would only pile up requirement and review text.
   if(consumed)try{fs.rmSync(consumed,{force:true});}catch{/* harmless leftover */}
-  print(result,full);
+  print(result,full,request.action);
 }
 // Only the kit's own inbox files are removed, and never a `new` request: its retry replays the saved requestId.
 export function inboxFile(root,file,request){

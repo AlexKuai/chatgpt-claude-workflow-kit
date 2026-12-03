@@ -125,3 +125,10 @@ test('implementation reports its model and the run history keeps the model of ea
   assert.deepEqual(r.models.lastRun,{action:'implement',model:'fake-model',effort:null});
   assert.ok(r.runHistory.recent.length&&r.runHistory.recent.every(run=>run.model==='fake-model'),JSON.stringify(r.runHistory.recent));
 });
+test('the planning prompt tells Codex that allowedChanges names files to modify and stays empty for a report',async t=>{
+  // A real run failed its first plan: Codex listed actions ("read the PDFs, search the law") as allowedChanges of a report.
+  const p=kit(t);await p.plan();
+  const prompt=p.captured().find(c=>c.method==='turn/start').params.input[0].text;
+  assert.match(prompt,/allowedChanges lists only the files or areas execution may modify/);
+  assert.match(prompt,/kind investigate requires allowedChanges: \[\]/);
+});

@@ -46,6 +46,8 @@ for(const change of ['added','modified','deleted','rules'])test(`a result review
  if(change==='deleted')fs.unlinkSync(p.app);
  if(change==='rules')p.config({snapshot:{excludeDirectories:['cache-custom']}});
  const gate=await p.gate();assert.equal(gate.resultReview,'stale');assert.match(gate.resultReviewNote,change==='rules'?/扫描规则/:/extra\.txt|app\.txt/);
+ // Only new files (for example an input the user adds before the next plan) leave every reviewed file as it was.
+ assert.equal(gate.resultReviewOnlyAdded===true,change==='added');
  await assert.rejects(p.fix(),/stale/);
  const s=await p.plan();assert.match(s.reviewNotice,/有变化/);
  assert.match(p.prompt(),/changed after the saved result review/);assert.match(p.prompt(),/R7/);assert.match(p.prompt(),/遗留项-锁定策略/);assert.doesNotMatch(p.prompt(),/NOT been independently reviewed/);
@@ -174,7 +176,7 @@ test('the skills describe every result-review state, and only current as valid',
  const skill=p=>fs.readFileSync(new URL(`../.claude/skills/${p}`,import.meta.url),'utf8');
  for(const state of ['current','none','stale','invalid','in-progress','unknown','unavailable'])for(const file of ['chatgpt/references/review-choice.md','chatgpt/references/status.md','chatgpt-plan/SKILL.md'])assert.ok(skill(file).includes(`\`${state}\``),`${file}: ${state}`);
  for(const file of ['chatgpt/SKILL.md','chatgpt-status/SKILL.md','chatgpt/references/status.md','chatgpt/references/review-choice.md'])assert.match(skill(file),/只有 `current`/);
- const card=skill('chatgpt/references/review-choice.md');for(const text of ['先完成评审（推荐）','放弃这次评审，继续规划','先处理扫描问题（推荐）','resultReviewNote'])assert.ok(card.includes(text),text);
+ const card=skill('chatgpt/references/review-choice.md');for(const text of ['先完成评审（推荐）','放弃这次评审，继续规划','先处理扫描问题（推荐）','resultReviewNote','`resultReviewOnlyAdded`','“跳过评审，继续规划（推荐）”'])assert.ok(card.includes(text),text);
  for(const file of ['chatgpt/references/runner.md','chatgpt/references/review.md'])assert.match(skill(file),/fullRecord/);
 });
 test('result review always reviews the code; the browser check is an addition, never a substitute',()=>{
