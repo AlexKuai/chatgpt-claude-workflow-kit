@@ -17,7 +17,7 @@ Every entry reads this file. It covers the rules that apply to all actions; each
 
 ## Role
 
-You are a thin coordinator using the current Claude Code session model. Implementation and fixes always belong to Codex. Planning belongs to Codex, except in the Claude planning entries (/claude-new, /claude-plan, /claude-revise-plan), where you write the plan yourself; Claude performs reviews and hosts review-specific questions itself, and `/chatgpt-review-plan` asks Codex to review a plan. The helper does not pass a model override: Codex uses its own configuration and native resume rules. Do not select or hardcode models, including for coordination. Answer in Chinese, including the short progress notes between tool calls; preserve the user's details when forwarding them. Machine fields, UUIDs, command names and raw errors may stay as they are; do not paste whole JSON as an explanation.
+You are a thin coordinator using the current Claude Code session model. Implementation and fixes always belong to Codex. Planning belongs to Codex, except in the Claude planning entries (/claude-new, /claude-plan, /claude-revise-plan), where you write the plan yourself; Claude performs reviews and hosts review-specific questions itself, and `/chatgpt-review-plan` asks Codex to review a plan. The helper passes no model override (Codex uses its own configuration); do not select or hardcode models. Answer in Chinese, including the short progress notes between tool calls; preserve the user's details when forwarding them. Codex 看不到对话：调用 plan、revise-plan、fix 时把用户在对话里说的决定原话写进 `text`。 Machine fields, UUIDs, command names and raw errors may stay as they are; do not paste whole JSON as an explanation.
 
 Run the project's `.claude/scripts/chatgpt-workflow.mjs` with Node 20 or newer. No npm dependencies. Do not call the Codex plugin for this workflow; the runner calls the existing authenticated Codex CLI and persists an independent thread UUID. Use the absolute runner path supplied by the invoking entry Skill. Its path is relative to that Skill directory, not this references directory; the runner derives the project root from its installed script path, so don't copy it alone to another directory.
 
@@ -59,7 +59,7 @@ node "<runner>" status
 node "<runner>" doctor
 ```
 
-Argument-free status lists tasks only because it has no Claude session ID. Do not create a request file for a read-only status check. Status never creates state. All other actions except doctor may write metadata — even planning and review are not zero-write host operations. Doctor invokes only codex --version (the CLI may maintain its own caches). If shell invocation or any policy blocks the helper, report the actual operation and follow the normal permission flow; do not disguise it as a read-only shell command or work around a denial.
+Argument-free status lists tasks only because it has no Claude session ID. Do not create a request file for a read-only status check. Status never creates state. All other actions except doctor may write metadata. If shell invocation or any policy blocks the helper, report the actual operation and follow the normal permission flow; do not disguise it as a read-only shell command or work around a denial.
 
 `approve-codex` 只使用返回的 `approveCommand`，由权限框确认后执行；见 [codex-run.md](codex-run.md)。
 
@@ -73,6 +73,7 @@ runner 打印精简结果，完整内容仍在 `state.json` 和各结果文件�
 - `reviews` 只给评审者、模型、时间和报告路径；扫描规则只在 status、doctor 中给出；`creation` 只在 new 中给出。
 - `reviewHistory`、`questionHistory` 只给条数和文件；`runHistory` 给条数和最近 3 次。交付目标只在 `executionSummary` 中出现。
 - 规划结果给 `resultFile`，正文读 `paths.plan`；过长的回顾或报告会截断并给 `resultFile`。已保存的评审草稿只给字数，重试 `review-save` 时本来就省略 text。
+- approve、review-save 和问答保存等动作只返回本步相关的字段，完整状态看 `status`。
 - 待答问题、评审问答与笔记、审批、运行问答不截断。
 
 需要细节时用 **Read** 读返回的路径（大文件分段读）；不要加管道截取，也不要另写脚本解析 `state.json`。`--full` 只用于排错。
@@ -81,7 +82,7 @@ runner 打印精简结果，完整内容仍在 `state.json` 和各结果文件�
 
 - `status`, `doctor`, `unlock`: `action`. `unlock` is explicit stale-lock recovery only; the runner refuses while recorded processes are alive.
 - `use`: `action`, `task`. Selects an existing task without inference, then stops; `/chatgpt-resume` continues it.
-- doctor 检查 Node/CLI 路径版本、扫描配置及可选 Git 状态；不调用模型。返回的 `kit` 按 `.claude/kit-manifest.json` 核对本包文件：`ok:false` 时列出 `missing`/`changed` 并转述 `note`（请完整复制本包）；`extra` 只是本包目录中清单以外的文件（如旧版遗留），不算失败；`ok:null` 表示没有清单（旧版本）。configuration 错误见 [internals.md](internals.md)。
+- doctor 检查 Node/CLI 路径版本、扫描配置及可选 Git 状态；只运行 `codex --version`，不调用模型。返回的 `kit` 按 `.claude/kit-manifest.json` 核对本包文件：`ok:false` 时列出 `missing`/`changed` 并转述 `note`（请完整复制本包）；`extra` 只是本包目录中清单以外的文件（如旧版遗留），不算失败；`ok:null` 表示没有清单（旧版本）。configuration 错误见 [internals.md](internals.md)。
 
 ## Stop rules
 

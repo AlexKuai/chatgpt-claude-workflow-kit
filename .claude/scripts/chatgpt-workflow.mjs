@@ -11,11 +11,13 @@ import {killChild,onEnded} from './app-server-client.mjs';
 import {currentMode,findPending,shortLock,requireOwner,kitFingerprint,changedKitFiles,whenFree,isBusy} from './control-store.mjs';
 import {compactView} from './output-view.mjs';
 import {recordRuntimeAnswers,archiveRuntimeInputs,runtimeHistory} from './runtime-questions.mjs';
-import {runAppServer,threadError,useThread,startRun,runWorker,sessionRun,isActive,ownsRun,runSummary,waitRun,submitDecision,acceptDecision,cancelRun,validId,retryRunArchives,runArchiveWarnings} from './codex-bridge.mjs';
+import {commandRecorder,runAppServer,threadError,useThread,startRun,runWorker,sessionRun,isActive,ownsRun,runSummary,waitRun,submitDecision,acceptDecision,cancelRun,validId,retryRunArchives,runArchiveWarnings} from './codex-bridge.mjs';
 const MODEL_SELECTION={codex:'native-cli-config-and-resume-rules',claude:'current-session'};
 const PLANNING=['new','plan','revise-plan','answer'];
 // Added to the Codex prompts; each applies only when the work involves code, so document tasks are unchanged.
 const CODE_DESIGN=' When the plan changes code, include a section titled "## 设计要点" covering: affected modules and interfaces; fit with existing architecture and conventions; data or interface compatibility and migration; test plan (tests to add or update and existing checks to run); risks and rollback. Give a one-line reason for an item that does not apply instead of padding it; the section is not needed for document-only work.';
+// A field run lost an accepted legal checklist when a revision rewrote the whole plan.
+const KEEP_REVISION=' In this revision change only what the review findings and the decisions of the user touch, and keep every other part of the current plan as it is: do not shorten, summarize or drop content accepted in earlier rounds.';
 const CODE_PLAN_REVIEW=' For a plan that changes code, check its 设计要点 item by item against the source; a missing item that matters is major.';
 const CODE_EXECUTION=' When you change code behavior, add or update tests that cover the change (before the change where practical), follow the project\'s existing structure, naming and style, never delete, skip or weaken existing tests or assertions, and in verification list each check command you actually ran with its result.';
 const string={type:'string'};
@@ -318,11 +320,14 @@ async function runCodex(root,dir,state,request,options,persist) {
     state.delivery={runId,action:request.action,planVersion:state.approved.version,assessment:'running',outcome:null,warnings:[],...(state.approved.withoutReview?{planReview:'skipped'}:{}),
       beforeSnapshot:artifact(dir,`${runId}.before.snapshot.json`,JSON.stringify(before,null,2))};persist();
   }
+  const recorder=writing?commandRecorder():null;
+  const recordCommands=()=>{const {log,summary}=recorder.result(checksView(root).checks||[]);
+    state.delivery.commandLog=artifact(dir,`${runId}.commands.json`,JSON.stringify(log,null,2));state.delivery.commandSummary=summary;};
   const warnLeftover=()=>{if(state.lastRun.leftoverProcesses)state.delivery.warnings.push('Codex 已结束，但它启动的残留进程仍占用输出（可能是插件更新或仍在运行的命令），本工具没有结束它。它之后仍可能改动文件，评审时请核对。');};
   artifact(dir,`${runId}.request.txt`,request.prompt);
   let result;
   try {
-    if(transport==='app-server')result=await runAppServer({root,dir,state,request,command,env:{...process.env,...options.env},persist,runId,log,stderrFile,schema,writing,bridge:options.bridge,settings:projectSettings(root).permissions});
+    if(transport==='app-server')result=await runAppServer({root,dir,state,request,command,env:{...process.env,...options.env},persist,runId,log,stderrFile,schema,writing,bridge:options.bridge,settings:projectSettings(root).permissions,recorder});
     else result=await new Promise((resolve,reject)=>{
       const child=spawn(command[0],args,{cwd:root,env:{...process.env,...options.env},shell:false,windowsHide:true,stdio:['pipe','pipe','pipe']});
       let pending='',errors='',completed=false,seenThread=false,answer='',failure=null,lastError='';
@@ -338,6 +343,7 @@ async function runCodex(root,dir,state,request,options,persist) {
             useThread(state,e.thread_id);seenThread=true;persist();
           }
           if(e.type==='item.completed'&&e.item?.type==='agent_message')answer=e.item.text||answer;
+          if(e.type==='item.completed')recorder?.add(e.item);
           if(e.type==='turn.completed')completed=true;
           if(e.type==='error')lastError=e.message||lastError; // may be a retry notice; only turn.failed or the exit status is final
           if(e.type==='turn.failed')fail(e.error?.message||'Codex turn failed.');
@@ -365,13 +371,13 @@ async function runCodex(root,dir,state,request,options,persist) {
     });
   }catch(e){
     state.lastRun.status='failed';state.lastRun.error=e.message;state.lastRun.finishedAt=now();
-    if(writing){state.delivery.assessment='execution-failed';finishSnapshot(root,dir,state);warnExecKitChanges();warnLeftover();}
+    if(writing){state.delivery.assessment='execution-failed';finishSnapshot(root,dir,state);recordCommands();warnExecKitChanges();warnLeftover();}
     persistFailure(persist,e);throw e;
   }
   state.lastRun.status='completed';state.lastRun.finishedAt=now();
   if(writing){
     state.delivery.rawResult=artifact(dir,`${runId}.result.raw.txt`,result);
-    finishSnapshot(root,dir,state);
+    finishSnapshot(root,dir,state);recordCommands();
     state.delivery.approvals=state.lastRun.approvals||null;
     if(state.lastRun.approvals?.declined.length)state.delivery.warnings.push(`有 ${state.lastRun.approvals.declined.length} 项 Codex 权限请求被拒绝，请核对受影响的交付与验证。`);
     warnKitChanges(state.lastRun.approvals?.kitFilesChanged||[]);warnExecKitChanges();warnLeftover();
@@ -924,7 +930,7 @@ export async function execute(projectRoot,request,options={}) {
       if(state.plan)context=`\nCurrent plan:\n${read(path.join(dir,'plan.md'))}`+context;
       instruction='Inspect the project directory read-only (Git is optional) and plan in Chinese. Do not implement. Return ONLY JSON matching the supplied schema. If material requirements or tradeoffs need user input, set status=needs_questions, ask 1-3 focused questions with unique IDs, short headers (at most 12 characters), multiSelect boolean and 2-4 meaningful options (label and description); use options=[] only for genuinely open text. Do not invent Other options (Claude UI supplies it), do not ask permission to proceed in these requirement cards, and never treat absent answers as consent. The current Claude session will ask the user and return exact answers. plan may contain a clearly labelled draft or be empty while clarification is pending. Only when requirements are sufficient return status=ready, questions=[] and a full plan including requirements, decisions, acceptance criteria, scope, files, steps and verification. Do not force unnecessary questions when the brief is already clear. For review-guided revisions validate findings and explain accepted/rejected items; ask about material new scope choices.';
       instruction+=' The read-only restriction applies to THIS planning turn only. The saved plan describes FUTURE execution: never copy temporary instructions such as "本轮仅修订计划" into execution constraints. Return a separate contract with kind investigate (report only, no business-file edits), modify (code/documents/configuration or other artifacts), or investigate-and-modify. Include uniquely identified deliverables, allowedChanges, excludedChanges and acceptanceCriteria. allowedChanges lists only the files or areas execution may modify, never actions such as reading, searching or reporting; kind investigate requires allowedChanges: [] (its report is saved by the host). Keep deliverable IDs stable across revisions when their meaning is unchanged. If "排查问题" or similar wording leaves report versus repair ambiguous, ask using the existing questions protocol; do not infer repair authority or silently narrow an explicit repair request to a report. Use existing original requirements and exact saved decisions before asking again. Explicit report-only or repair requests need no redundant scope confirmation. While undecided return contract:null and status:needs_questions. Only ready with a complete contract. The runner renders the goal header; plan contains execution details, not a duplicated goal header. Resolve contradictions through questions or revision; never silently override constraints. Previously saved plans lacking a contract need a newly reviewed plan, not inferred authorization.';
-      instruction+=CODE_DESIGN;context+=checksPrompt(checksView(root).checks||[]);
+      instruction+=CODE_DESIGN;if(request.action==='revise-plan')instruction+=KEEP_REVISION;context+=checksPrompt(checksView(root).checks||[]);
       if(state.reviewSession){archiveReview(state,'superseded-planning');persist();saveReviewQuestions(dir,state);}
       if(state.authoring)archiveAuthoring(state,'superseded-planning');
       state.revision++;state.approved=null;state.reviewedRevision=null;state.revisionReview=null;state.ticket=null;state.phase='planning';

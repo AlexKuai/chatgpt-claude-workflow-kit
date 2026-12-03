@@ -38,6 +38,11 @@ function deliveryView({changes:list,...record},taskDir,stateFile){
 // Kept from each saved review; hashes, versions and snapshot paths stay in state.json.
 const REVIEW_KEYS=['kind','ticket','reviewer','model','at','file'];
 const SHOWS_RULES=['status','doctor'];
+// Steps that only record answers, a review, a draft or an approval. Their next step reads status when it needs
+// the rest; repeating the whole task here was most of what filled Claude's context on a long task.
+const SMALL_STEPS=['approve','record-answers','review-questions','review-record-answers','review-save','plan-questions','plan-record-answers','plan-cancel'];
+const TASK_DETAIL=['delivery','runHistory','snapshotStatus','implementation','requirements','questionHistory','reviewHistory','creation','projectChecks'];
+const CONTRACT=['deliverables','allowedChanges','excludedChanges','acceptanceCriteria'];
 export function compactView(result,{action}={}){
   if(!result||typeof result!=='object'||Array.isArray(result))return result;
   const out={...result},taskDir=result.paths?.task,stateFile=taskDir?path.join(taskDir,'state.json'):null;
@@ -65,6 +70,13 @@ export function compactView(result,{action}={}){
     if(PLANNING.includes(result.lastRun.action)){delete out.result;out.resultFile=resultFile;}
     else if(out.result.length>RESULT_LIMIT){out.result=cut(out.result,RESULT_LIMIT,resultFile);out.resultFile=resultFile;}
   }
+  if(SMALL_STEPS.includes(action)){
+    for(const key of TASK_DETAIL)delete out[key];
+    if(out.executionSummary)for(const key of CONTRACT)delete out.executionSummary[key];
+    if(out.lastRun){const {id,action:step,status,model}=out.lastRun;out.lastRun={id,action:step,status,model:model||null};}
+  }
+  // A plan review checks the plan against the contract and requirements; the last delivery is for result reviews.
+  if(action==='review-start'&&result.kind==='plan')delete out.delivery;
   const ordered={};
   for(const key of [...FIRST,...Object.keys(out)])if(out[key]!==undefined)ordered[key]=out[key];
   return ordered;
