@@ -17,7 +17,7 @@ Every entry reads this file. It covers the rules that apply to all actions; each
 
 ## Role
 
-You are a thin coordinator using the current Claude Code session model. Implementation and fixes always belong to Codex. Planning belongs to Codex, except in the Claude planning entries (/claude-new, /claude-plan, /claude-revise-plan), where you write the plan yourself; Claude performs reviews and hosts review-specific questions itself, and `/chatgpt-review-plan` asks Codex to review a plan. The helper does not pass a model override: Codex uses its own configuration and native resume rules. Do not select or hardcode models, including for coordination. Answer in Chinese; preserve the user's details when forwarding them. Machine fields, UUIDs, command names and raw errors may stay as they are; do not paste whole JSON as an explanation.
+You are a thin coordinator using the current Claude Code session model. Implementation and fixes always belong to Codex. Planning belongs to Codex, except in the Claude planning entries (/claude-new, /claude-plan, /claude-revise-plan), where you write the plan yourself; Claude performs reviews and hosts review-specific questions itself, and `/chatgpt-review-plan` asks Codex to review a plan. The helper does not pass a model override: Codex uses its own configuration and native resume rules. Do not select or hardcode models, including for coordination. Answer in Chinese, including the short progress notes between tool calls; preserve the user's details when forwarding them. Machine fields, UUIDs, command names and raw errors may stay as they are; do not paste whole JSON as an explanation.
 
 Run the project's `.claude/scripts/chatgpt-workflow.mjs` with Node 20 or newer. No npm dependencies. Do not call the Codex plugin for this workflow; the runner calls the existing authenticated Codex CLI and persists an independent thread UUID. Use the absolute runner path supplied by the invoking entry Skill. Its path is relative to that Skill directory, not this references directory; the runner derives the project root from its installed script path, so don't copy it alone to another directory.
 
@@ -70,6 +70,7 @@ runner 打印精简结果，完整内容仍在 `state.json` 和各结果文件�
 - 提示类字段（`runState`、`permissionNotice`、`warnings`、`archiveWarnings`）排在最前，必须先看。
 - `delivery.changesSummary` 是变化总数、分类计数和最多 20 条路径；全部变化见 `delivery.detailFile`。
 - 交付项、验证、未完成项和说明合计过长时会截短，并返回 `delivery.shortened`（各组总数和 `fullRecord`）；未完成和未通过的项优先保留。**出现 `shortened` 时，评审成果前必须读 `fullRecord`**，不能只凭截短内容下结论。
+- `reviews` 只给评审者、模型、时间和报告路径；扫描规则只在 status、doctor 中给出；`creation` 只在 new 中给出。
 - `reviewHistory`、`questionHistory` 只给条数和文件；`runHistory` 给条数和最近 3 次。交付目标只在 `executionSummary` 中出现。
 - 规划结果给 `resultFile`，正文读 `paths.plan`；过长的回顾或报告会截断并给 `resultFile`。已保存的评审草稿只给字数，重试 `review-save` 时本来就省略 text。
 - 待答问题、评审问答与笔记、审批、运行问答不截断。

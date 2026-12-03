@@ -29,14 +29,25 @@ function shorten(record,fullRecord){
   return {...Object.fromEntries(lists.map(k=>[k,briefList(record[k])])),changeExplanation:brief(record.changeExplanation),
     shortened:{totals:Object.fromEntries(lists.map(k=>[k,record[k].length])),fullRecord}};
 }
-function deliveryView({changes:list,...rest},taskDir,stateFile){
-  const detail=taskDir&&rest.runId?path.join(taskDir,`${rest.runId}.delivery.json`):null,detailFile=detail&&fs.existsSync(detail)?detail:null;
+function deliveryView({changes:list,...record},taskDir,stateFile){
+  const detail=taskDir&&record.runId?path.join(taskDir,`${record.runId}.delivery.json`):null,detailFile=detail&&fs.existsSync(detail)?detail:null;
+  // The snapshot and structured-result paths are in detailFile; nothing reads them from the printed result.
+  const rest={...record};if(detailFile)for(const key of ['beforeSnapshot','afterSnapshot','structuredResult'])delete rest[key];
   return {...rest,...shorten(rest,detailFile||stateFile),...(Array.isArray(list)?{changesSummary:changes(list)}:{}),...(detailFile?{detailFile}:{})};
 }
-export function compactView(result){
+// Kept from each saved review; hashes, versions and snapshot paths stay in state.json.
+const REVIEW_KEYS=['kind','ticket','reviewer','model','at','file'];
+const SHOWS_RULES=['status','doctor'];
+export function compactView(result,{action}={}){
   if(!result||typeof result!=='object'||Array.isArray(result))return result;
   const out={...result},taskDir=result.paths?.task,stateFile=taskDir?path.join(taskDir,'state.json'):null;
   if(stateFile)out.stateFile=stateFile;
+  // These repeated on every call and made a long task fill Claude's context; status shows them in full with --full.
+  if(out.reviews&&typeof out.reviews==='object')out.reviews=Object.fromEntries(Object.entries(out.reviews).map(([k,r])=>
+    [k,r&&typeof r==='object'?Object.fromEntries(REVIEW_KEYS.filter(f=>r[f]!==undefined).map(f=>[f,r[f]])):r]));
+  if(out.snapshotStatus?.rules&&!SHOWS_RULES.includes(action)){const {rules,...rest}=out.snapshotStatus;out.snapshotStatus=rest;}
+  if(out.creation&&action!=='new')delete out.creation;
+  if(out.lastRun){const {stderrFile,...run}=out.lastRun;out.lastRun=run;} // the approval log stays: it records what Codex was allowed to run
   if(out.delivery)out.delivery=deliveryView(out.delivery,taskDir,stateFile);
   if(out.executionSummary){const {delivery,...summary}=out.executionSummary;out.executionSummary=summary;}
   // executionSummary carries the same contract.

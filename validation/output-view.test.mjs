@@ -73,3 +73,27 @@ test('notices come first so a shortened reading still shows them',async t=>{
   assert.deepEqual(Object.keys(compactView({phase:'x',archiveWarnings:['w'],warnings:['v'],runState:'completed'})).slice(0,3),['runState','warnings','archiveWarnings']);
   assert.equal(compactView(null),null);assert.deepEqual(compactView({tasks:[{task:'a'}]}),{tasks:[{task:'a'}]});
 });
+test('repeated bookkeeping is printed once where it is used, on one line, so each call costs less context',async t=>{
+  // A real document task printed ~15 000 characters on every call, review-start and approve included.
+  const p=kit(t);await p.approved();await p.call({action:'implement'});
+  const start=await p.call({action:'review-start',kind:'code'});
+  await p.call({action:'review-save',kind:'code',ticket:start.ticket,text:'通过'});
+  const full=JSON.parse(await status(p,'--full')),out=await status(p),s=JSON.parse(out);
+  assert.equal(out.trim().split('\n').length,1,'printed on one line');
+  assert.ok(out.length<JSON.stringify(full,null,2).length*0.6,`status printed ${out.length} characters`);
+  // Reviews keep who, when, which model and the report; hashes and versions stay in state.json.
+  assert.deepEqual(Object.keys(s.reviews.code).sort(),['at','file','kind','model','reviewer','ticket']);
+  assert.ok(fs.existsSync(s.reviews.code.file));
+  // status and doctor show the scan rules; other actions omit them.
+  assert.ok(s.snapshotStatus.rules);assert.equal(s.creation,undefined);
+  assert.equal(s.lastRun.stderrFile,undefined);
+  for(const key of ['beforeSnapshot','afterSnapshot','structuredResult'])assert.equal(s.delivery[key],undefined,key);
+  assert.ok(JSON.parse(fs.readFileSync(s.delivery.detailFile,'utf8')).afterSnapshot,'the full delivery keeps them');
+  for(const key of ['status','log','approvalLog','result','model','leftoverProcesses'])if(key in full.lastRun)assert.ok(key in s.lastRun,key);
+  const {compactView}=await import('../.claude/scripts/output-view.mjs');
+  const view=compactView(full,{action:'review-start'});
+  assert.equal(view.snapshotStatus.rules,undefined);assert.equal(view.snapshotStatus.format,'files-v1');
+  const created={...full,creation:{requestId:'r'},creationReplay:true};
+  assert.ok(compactView(created,{action:'new'}).creation);assert.equal(compactView(created,{action:'plan'}).creation,undefined);
+  assert.ok(compactView(full,{action:'doctor'}).snapshotStatus.rules);
+});

@@ -121,3 +121,9 @@ test('each stage ends with the model it actually used, taken from the runner, ne
   assert.match(ref('status.md'),/`models`/);
   assert.match(fs.readFileSync(path.join(root,'README.zh-CN.md'),'utf8'),/每个阶段结束时显示实际使用的模型/);
 });
+test('every message to the user is in Chinese, progress notes included, and the shortened output is documented',()=>{
+  // A real run sent about a third of its progress notes in English ("Ticket … is open. Now I'll check…").
+  const runner=fs.readFileSync(path.join(root,'.claude/skills/chatgpt/references/runner.md'),'utf8');
+  assert.match(runner,/Answer in Chinese, including the short progress notes between tool calls/);
+  assert.match(runner,/`reviews` 只给评审者、模型、时间和报告路径；扫描规则只在 status、doctor 中给出/);
+});
