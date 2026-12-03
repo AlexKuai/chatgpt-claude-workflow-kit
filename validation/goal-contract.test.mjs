@@ -144,3 +144,12 @@ test('failed worker may leave changes and records snapshots without claiming com
  assert.equal(s.delivery.changesDetected,true);assert.ok(fs.existsSync(s.delivery.afterSnapshot));assert.equal(p.calls().length,calls+1);
  assert.equal(fs.existsSync(path.join(s.paths.runtime,'lock.json')),false);
 });
+
+test('exec runs record what Codex ran in the same form as app-server runs',async t=>{
+ const p=fixture(t);await prepared(p);
+ const items=[{id:'i1',type:'command_execution',command:'bash -lc "npm test"',aggregated_output:'ok',exit_code:0,status:'completed'},
+  {id:'i2',type:'command_execution',command:'bash -lc false',aggregated_output:'',exit_code:1,status:'failed'},{id:'i3',type:'web_search',query:'q'}];
+ const s=await p.run({action:'implement'},result,{FAKE_ITEMS:JSON.stringify(items)});
+ assert.deepEqual(s.delivery.commandSummary,{total:2,failed:1,webSearches:1,checks:[],failedCommands:[{command:'bash -lc false',exitCode:1}]});
+ assert.deepEqual(JSON.parse(fs.readFileSync(s.delivery.commandLog,'utf8')).commands[0],{command:'bash -lc "npm test"',exitCode:0,status:'completed',durationMs:null});
+});

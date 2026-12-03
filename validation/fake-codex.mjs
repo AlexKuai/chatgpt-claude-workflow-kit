@@ -19,5 +19,6 @@ const plain = process.env.FAKE_ANSWER || '# Plan\nImplement the requested behavi
 const schemaFile=args.includes('--output-schema')?args[args.indexOf('--output-schema')+1]:null;
 const execution=schemaFile&&JSON.parse(fs.readFileSync(schemaFile,'utf8')).properties.outcome;
 const answer=process.env.FAKE_RAW_RESPONSE ?? (execution?JSON.stringify(fixtureResult):schemaFile?(process.env.FAKE_PLANNING||JSON.stringify({status:'ready',plan:plain,questions:[],contract:fixtureContract})):plain);
+for(const item of JSON.parse(process.env.FAKE_ITEMS||'[]'))console.log(JSON.stringify({type:'item.completed',item}));
 console.log(JSON.stringify({type:'item.completed',item:{type:'agent_message',text:answer}}));
 console.log(JSON.stringify({type:'turn.completed',usage:{input_tokens:10,output_tokens:10}}));

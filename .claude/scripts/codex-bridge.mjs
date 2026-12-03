@@ -18,6 +18,26 @@ const stages={implement:'实现阶段',fix:'修改阶段','codex-review-plan':'�
 const rpcError=(code,message)=>Object.assign(new Error(message),{rpcCode:code});
 
 // Only Codex's explicit answer about this very conversation counts; any other failure stays an ordinary failure.
+// What Codex actually ran, so the result review can check Codex's report against it; the raw logs keep the output.
+// app-server items are camelCase, exec --json items snake_case.
+export function commandRecorder(){
+  const commands=[];let webSearches=0;
+  return {
+    add(item){
+      if(item?.type==='commandExecution'||item?.type==='command_execution')
+        commands.push({command:String(item.command??''),exitCode:item.exitCode??item.exit_code??null,status:item.status??null,durationMs:item.durationMs??null});
+      else if(item?.type==='webSearch'||item?.type==='web_search')webSearches++;
+    },
+    result(checks){
+      const failed=commands.filter(c=>c.status==='failed'||(c.exitCode!==null&&c.exitCode!==0));
+      // A configured check counts as run when its command words appear in what Codex ran (Codex wraps them in a shell).
+      const runs=command=>commands.filter(c=>c.command.includes(command.join(' ')));
+      return {log:{commands,webSearches},summary:{total:commands.length,failed:failed.length,webSearches,
+        checks:checks.map(({name,command})=>({name,ran:runs(command).length,lastExitCode:runs(command).at(-1)?.exitCode??null})),
+        failedCommands:failed.slice(0,5).map(c=>({command:c.command.length>200?`${c.command.slice(0,200)}…`:c.command,exitCode:c.exitCode}))}};
+    }
+  };
+}
 export function threadError(error,threadId){
   const text=error.message;
   if(text.includes(`no rollout found for thread id ${threadId}`))return Object.assign(new Error(`Codex 中找不到本任务的会话（UUID ${threadId}），可能已在 Codex（应用、网页或 IDE 插件）中删除。没有启动执行，任务状态已还原：计划、批准、评审和已保存的回答都在。请运行 /chatgpt-resume，选择重建 Codex 会话，或在 Codex 中找回后重试原会话。原始错误：${text}`),{threadLost:true});
@@ -30,7 +50,7 @@ export function useThread(state,threadId){
   state.threadId=threadId;delete state.threadLost;
 }
 
-export async function runAppServer({root,dir,state,request,command,env,persist,runId,log,stderrFile,schema,writing,bridge,settings={}}){
+export async function runAppServer({root,dir,state,request,command,env,persist,runId,log,stderrFile,schema,writing,bridge,settings={},recorder}){
   const routing=bridge?approvalRouting(bridge.permissionMode,settings):{approvalPolicy:'on-request',approvalsReviewer:'user',route:'decline'};
   const stage=stages[request.action]||'规划阶段（只读沙箱）';
   const audit=[],items=new Map(),open=new Map(),handlers=new Set();
@@ -174,6 +194,7 @@ export async function runAppServer({root,dir,state,request,command,env,persist,r
       if(p.item.type==='commandExecution')progress(`执行命令：${p.item.command}`);
       else if(p.item.type==='fileChange')progress(`修改文件：${(p.item.changes||[]).map(c=>c.path).join('、')}`);
     }else if(m.method==='item/completed'&&p.item){
+      recorder?.add(p.item);
       if(p.item.type==='agentMessage'){
         if(p.item.phase==='commentary')progress(p.item.text);
         else answer=p.item.text||answer;
