@@ -11,7 +11,9 @@ Read this only when configuring the kit, diagnosing an error, or upgrading old t
 - `snapshot.excludeDirectories`：普通排除目录数组，替换默认项（包括 bin/obj/target 的条件排除）；单目录名匹配各层级同名目录，含 / 则匹配根目录相对路径。
 - `snapshot.excludeFiles`：排除文件数组，适合评审或浏览器测试期间会被写入的本地数据（如 `dev.db`、`logs/server.log`）；单文件名匹配各层级同名文件，含 / 则匹配根目录相对路径。不配置时扫描规则与旧版完全相同。
 
-两者都不支持通配符、绝对路径、`..`。固定排除项不能取消。规则哈希参与版本判断：改变规则会使相关评审失效；交付物涉及排除目录或文件时先调整范围。内容哈希不含 Git 信息、时间戳、备份路径。
+- `checks`：可选的检查命令，例如 `{"checks":[{"name":"单元测试","command":["npm","test"]},{"name":"lint","command":["npm","run","lint"]}]}`。command 用数组，不用 shell 字符串。Codex 规划时写进测试计划，实现和修复后逐条运行并报告结果；Claude 成果评审时也逐条运行。runner 本身不运行这些命令，它们照常经过 Codex 沙箱或 Claude 的权限确认。配置无效时 implement、fix 在启动 Codex 前报错，status 和 doctor 的 `projectChecks.error` 说明原因。
+
+`snapshot` 的两项都不支持通配符、绝对路径、`..`。固定排除项不能取消。规则哈希参与版本判断：改变规则会使相关评审失效；交付物涉及排除目录或文件时先调整范围。内容哈希不含 Git 信息、时间戳、备份路径。
 
 files-v1 的 entries 记录 path/type/size/hash、适用平台的 executable，以及 contentFile 或 backupReason。文本备份只在任务 objects/ 中按 SHA256 保存；比较产生 added/modified/deleted/type-changed。实施前基线与每次执行前后快照作用不变。旧 Git 基线保留，升级当前快照另存为 upgradeSnapshot，不是实施前内容。新审批含 evidenceFormat，旧评审刷新后再继续依赖操作。
 

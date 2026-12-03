@@ -19,12 +19,13 @@
 1. 列出要读的文件：以 `delivery.detailFile`（或 `state.json` 中的 `delivery.changes`）的完整清单为准，打印出来的 `changesSummary` 最多 20 条，不是全部。逐个读新增和修改的文件；删除的文件查明原因和影响。快照有备份原文时对比修改前后；没有备份时说明只能核对当前内容。
 2. 逐个检查：
    - 是否实现了计划和交付目标，有没有遗漏或多做；
+   - 是否符合计划的“设计要点”；
    - 逻辑、边界条件和错误处理；
    - 回归与兼容性：调用方、接口、数据格式、配置是否受影响；
    - 安全：输入校验、注入、权限检查、敏感信息泄露；
    - 改动是否超出允许范围（`allowedChanges`）、落在排除范围（`excludedChanges`）中，或改了无关文件；
    - 测试是否覆盖这次改动，断言、跳过条件或验收标准有没有被削弱。
-3. 当前权限允许时，运行项目已有的测试、构建、类型检查或 lint，但不运行会改写受跟踪文件的命令（例如自动格式化、快照更新）。记录实际命令、结果和没跑成的原因。Codex 自报的测试结果只是线索，不算已验证。
+3. 当前权限允许时，运行项目已有的测试、构建、类型检查或 lint，但不运行会改写受跟踪文件的命令（例如自动格式化、快照更新）。记录实际命令、结果和没跑成的原因。`projectChecks.checks` 有命令时在项目根目录逐条运行并记录结果；`projectChecks.error` 计入未检查范围。Codex 自报的测试结果只是线索，不算已验证。
 4. 每个发现写 `文件:行号`、证据、影响和建议，按 R 编号写进报告；只是风格偏好的意见归为新增建议。
 5. 没有读完的文件、没运行的检查，都列入未检查范围，结论写“检查不完整”。
 
@@ -74,6 +75,4 @@
 - 只有覆盖全部范围时才能写“逐页”“全部”“完整”。存在未检查范围时，结论写“检查不完整”，并说明哪些发现可能遗漏。
 - 检查命令失败的项目列入未检查范围。发现已保存报告有误时，在新评审中写明更正，不改旧报告。
 
-这是报告约定，脚本无法证明是否真的看过。
-
-The coverage and verification sections are mandatory for every result report, including non-web artifacts (browser not applicable, actual checks still recorded). It is a Skill reporting contract, not automated proof of browser execution: the runner stores report text and cannot attest that a browser ran. Never invent a tool run to satisfy the template.
+这是报告约定，脚本无法证明是否真的看过。两节对所有成果都必填：非网页成果写浏览器“不适用”，实际做过的检查照写；不得为填模板编造工具运行。
