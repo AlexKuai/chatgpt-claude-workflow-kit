@@ -44,7 +44,7 @@ export function compactView(result){
   if(Array.isArray(out.reviewHistory))out.reviewHistory={count:out.reviewHistory.length,file:result.paths?.reviewQuestions};
   if(Array.isArray(out.questionHistory))out.questionHistory={count:out.questionHistory.length,file:result.paths?.questions};
   if(Array.isArray(out.runHistory))out.runHistory={count:out.runHistory.length,
-    recent:out.runHistory.slice(-3).map(({id,action,status,startedAt,finishedAt,error})=>({id,action,status,startedAt,finishedAt,...(error?{error}:{})}))};
+    recent:out.runHistory.slice(-3).map(({id,action,status,startedAt,finishedAt,model,error})=>({id,action,status,startedAt,finishedAt,model:model||null,...(error?{error}:{})}))};
   if(out.reviewSession?.draft){const {text,...draft}=out.reviewSession.draft;out.reviewSession={...out.reviewSession,draft:{saved:true,characters:text?.length??0,...draft}};}
   if(out.authoring?.draft){const {plan,contract,...draft}=out.authoring.draft;out.authoring={...out.authoring,draft:{saved:true,characters:plan?.length??0,...draft}};}
   if(Array.isArray(out.authoringHistory))out.authoringHistory={count:out.authoringHistory.length};

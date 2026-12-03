@@ -116,7 +116,7 @@ test('a program holding the state file exclusively for seconds does not fail a r
   const started=Date.now();
   const holder=spawn('powershell',['-NoProfile','-Command',`$end=(Get-Date).AddSeconds(20);while($true){try{$f=[IO.File]::Open('${file}','Open','Read','None');break}catch{if((Get-Date) -gt $end){throw};Start-Sleep -Milliseconds 50}};'held';Start-Sleep -Seconds 6;$f.Close()`],{windowsHide:true});
   t.after(()=>holder.kill());let held=0,released=0,stderr='';
-  holder.stdout.on('data',()=>{if(!held){held=Date.now();fs.writeFileSync(ready,'');}});holder.stderr.on('data',d=>{stderr+=d;});holder.on('exit',()=>{released=Date.now();});
+  holder.stdout.on('data',()=>{if(!held){held=Date.now();fs.writeFileSync(ready,'');}});holder.stderr.setEncoding('utf8');holder.stderr.on('data',d=>{stderr+=d;});holder.on('exit',()=>{released=Date.now();});
   const r=await run;assert.ok(held,`the file was never held (PowerShell ran ${Date.now()-started} ms): ${stderr}`);
   t.diagnostic(`PowerShell held the file ${held-started} ms after it was started`);
   assert.ifError(r.error);assert.equal(r.value.phase,'needs-code-review');

@@ -272,3 +272,16 @@ test('waiting for a busy file is bounded by time, not by attempts, so every plat
   let tries=0;assert.throws(()=>whenFree(()=>{tries++;busy();},0),/busy/);assert.equal(tries,1,'0 means no retry');
   tries=0;assert.throws(()=>whenFree(()=>{tries++;throw Object.assign(Error('gone'),{code:'ENOENT'});},1000),/gone/);assert.equal(tries,1,'other errors are not retried');
 });
+test('a request split inside a multi-byte character still reaches the runner intact',async t=>{
+  // Pipes deliver data in chunks of any size; a Chinese character split between two chunks must not turn into U+FFFD.
+  const p=kit(t),text='中文需求'.repeat(40);
+  const body=Buffer.from(JSON.stringify({sessionId:SESSION,action:'new',task:'demo',text})),cut=body.indexOf(Buffer.from('中'))+1;
+  const r=await p.exec([p.runner,'--stdin'],{input:[body.subarray(0,cut),body.subarray(cut)]});
+  assert.equal(r.status,0,r.err);assert.equal(JSON.parse(r.out).requirements,text);
+});
+test('every script that reads a pipe decodes it as a UTF-8 stream, not chunk by chunk',()=>{
+  const read=f=>fs.readFileSync(path.join(import.meta.dirname,'..',f),'utf8');
+  for(const f of ['.claude/scripts/chatgpt-workflow.mjs','.claude/scripts/permission-gate.mjs'])
+    assert.match(read(f),/process\.stdin\.setEncoding\('utf8'\);[^\n]*for await\(const chunk of process\.stdin\)/,f);
+  assert.match(read('validation/kit-fixture.mjs'),/child\.stdout\.setEncoding\('utf8'\)/);
+});

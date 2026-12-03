@@ -73,6 +73,8 @@ Windows 无法找到 Codex 时，可以使用本项目 `.claude/chatgpt-workflow
 
 Codex 新建与恢复会话均不传模型、推理强度或 profile 覆盖参数，沿用 Codex 自身配置和原生恢复规则。另一个交互窗口临时切换的模型不一定成为新 CLI 进程的持久配置。Claude 协调和评审沿用当前会话模型，所有入口都没有模型覆盖字段。
 
+每个阶段结束时显示实际使用的模型：Codex 阶段显示 Codex 回报的型号和推理强度（exec 回退通道拿不到时显示“未报告具体型号”）；Claude 规划和评审显示保存时记录的当前会话型号。`/chatgpt-status` 按阶段列出这些记录。要换模型，请改 Codex 配置或在 Claude Code 中用 `/model`，本包不会替你切换。
+
 **Claude 的模式与 Codex 的沙箱是两套机制。** 本包为 Codex 规划、改计划、恢复摘要设置 `read-only`；实现和修复设置 `workspace-write`。沙箱不随 Claude 的界面模式改变；**随模式改变的只是 Codex 越权请求由谁批准**。
 
 | Claude 模式 | Codex 越权请求 | 适合 |

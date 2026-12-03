@@ -112,3 +112,16 @@ test('several waiters on one run all see a failure as a failure, and none loses 
   const all=await Promise.all([run,...Array.from({length:4},()=>p.call({action:'wait'}).catch(e=>e))]);
   for(const r of all)assert.ok(r instanceof Error&&/quota exceeded/.test(r.message)||r.runState==='none',JSON.stringify(r.runState??r.message));
 });
+test('every stage reports the model and reasoning effort Codex actually used, without choosing them',async t=>{
+  const p=kit(t);const s=await p.plan({effort:'high'});
+  assert.deepEqual(s.models.plan,{by:'codex',model:'fake-model'});
+  assert.deepEqual(s.models.lastRun,{action:'new',model:'fake-model',effort:'high'});
+  assert.deepEqual(s.models.planReview,{by:null,model:null});assert.deepEqual(s.models.resultReview,{by:null,model:null});
+  const v=await p.call({action:'codex-review-plan'});
+  assert.deepEqual(v.models.planReview,{by:'codex',model:'fake-model'});assert.equal(v.models.lastRun.action,'codex-review-plan');
+});
+test('implementation reports its model and the run history keeps the model of each run',async t=>{
+  const p=kit(t);await p.approved();const r=await p.call({action:'implement'});
+  assert.deepEqual(r.models.lastRun,{action:'implement',model:'fake-model',effort:null});
+  assert.ok(r.runHistory.recent.length&&r.runHistory.recent.every(run=>run.model==='fake-model'),JSON.stringify(r.runHistory.recent));
+});

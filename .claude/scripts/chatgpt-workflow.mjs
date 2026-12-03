@@ -528,6 +528,12 @@ function unreviewedContext(state,judged){
   return `\n${REVIEW_GAPS[judged].prompt} Everything the execution reported is self-reported. Inspect the actual files read-only. Put a remaining problem into the plan only when it belongs to the current request; list the others as open items for the user. Do not assume they are fixed and do not widen the scope.\n${JSON.stringify({action,outcome,assessment,deliverables,unfinished,verification,changeExplanation,warnings})}`
     +(text?`\nEarlier Claude result review (whether its findings were fixed is unverified):\n${text}`:'');
 }
+// Models each stage actually used, from saved records only; nothing here chooses a model.
+function modelsUsed(state){
+  const who=(by,model)=>({by:by||null,model:model||null}),run=state.lastRun;
+  return {plan:state.plan?who(state.plan.author||'codex',state.plan.model):who(),planReview:who(state.reviews?.plan?.reviewer,state.reviews?.plan?.model),
+    lastRun:run?{action:run.action,model:run.model||null,effort:run.effort||null}:null,resultReview:who(state.reviews?.code?.reviewer,state.reviews?.code?.model)};
+}
 function status(dir,state) {
   const contract=state.plan?.contract;
   const planCurrent=!!state.plan&&state.plan.revision===state.revision&&state.planningStatus==='ready'&&!state.pendingQuestions;
@@ -535,7 +541,7 @@ function status(dir,state) {
     planCurrent,planner:state.planner||'codex',planAuthor:state.plan?(state.plan.author||'codex'):null,planReviewer:state.reviews?.plan?.reviewer||null,recommendedPlanReview:planReviewCommand(state),
     ...(contract?{...contract,kindLabel:kindLabels[contract.kind]}:{}),delivery:state.delivery||null,
     deliveryMatchesCurrentPlan:planCurrent&&!!state.delivery&&state.delivery.planVersion===`${state.plan?.revision}:${state.plan?.hash}:${state.plan?.contractHash}`};
-  return {...state,executionSummary,snapshotStatus:snapshotStatus(state.projectRoot,state),paths:{runtime:path.dirname(path.dirname(dir)),task:dir,plan:path.join(dir,'plan.md'),questions:path.join(dir,'questions.md'),reviewQuestions:path.join(dir,'review-questions.md')},modelSelection:MODEL_SELECTION};
+  return {...state,executionSummary,snapshotStatus:snapshotStatus(state.projectRoot,state),paths:{runtime:path.dirname(path.dirname(dir)),task:dir,plan:path.join(dir,'plan.md'),questions:path.join(dir,'questions.md'),reviewQuestions:path.join(dir,'review-questions.md')},modelSelection:MODEL_SELECTION,models:modelsUsed(state)};
 }
 const ACTIONS=['new','plan','record-answers','answer','clarify','revise-plan','approve','implement','fix','resume','status','use','review-start','review-questions','review-record-answers','review-save','doctor','unlock',
   'plan-start','plan-questions','plan-record-answers','plan-save','plan-cancel','codex-review-plan'];
@@ -968,7 +974,7 @@ export async function execute(projectRoot,request,options={}) {
         state.phase='awaiting-answers';artifact(dir,'draft.md',response.plan||'需求澄清中，尚无最终计划。');
       }else{
         const plan=renderPlan(response.contract,response.plan),contractHash=hash(JSON.stringify(response.contract));
-        artifact(dir,'plan.md',plan);state.plan={revision:state.revision,hash:hash(plan),contract:response.contract,contractHash};state.phase='planned';
+        artifact(dir,'plan.md',plan);state.plan={revision:state.revision,hash:hash(plan),contract:response.contract,contractHash,model:state.lastRun?.model||null};state.phase='planned';
         if(revisionReview&&previousContractHash===contractHash){state.reviewedRevision=state.plan.revision;state.revisionReview=revisionReview;}
       }
       persist();saveQuestions(dir,state);
@@ -1059,7 +1065,7 @@ async function main() {
     print(await waitRun(acceptDecision(root,{id:args[1],digest:args[2],scope,gate})));return;
   }
   let request,full=false,consumed=null;
-  if(args[0]==='--stdin'){let input='';for await(const chunk of process.stdin)input+=chunk;request=JSON.parse(input.replace(/^\uFEFF/,''));}
+  if(args[0]==='--stdin'){let input='';process.stdin.setEncoding('utf8');for await(const chunk of process.stdin)input+=chunk;request=JSON.parse(input.replace(/^\uFEFF/,''));}
   else if(args[0]==='--request-file'&&args.length===2){request=json(path.resolve(args[1]));consumed=inboxFile(root,args[1],request);}
   else if(args.length===3&&args[0]==='decline-codex')request={action:'approval-decline',id:args[1],sessionId:args[2]};
   else if(args.length===2&&['wait','cancel','status'].includes(args[0]))request={action:args[0],sessionId:args[1]};

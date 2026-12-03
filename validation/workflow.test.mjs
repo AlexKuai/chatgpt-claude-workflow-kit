@@ -193,3 +193,11 @@ test('exec fallback reports permission settings changed during a writing run',as
   const s=await execute(p.root,{action:'implement'},{...p.options,env:{...p.options.env,FAKE_WRITE_LOCAL_SETTINGS:'{"permissions":{"allow":["Bash(*)"]}}'}});
   assert.ok(s.delivery.warnings.some(w=>/权限配置[^]*settings.local.json/.test(w)),JSON.stringify(s.delivery.warnings));
 });
+test('the exec fallback reports an unknown Codex model as null; Claude reviews report the model they saved',async t=>{
+ const p=project(t);const r=await p.run({action:'new',task:'models',text:'x'});
+ assert.deepEqual(r.models.plan,{by:'codex',model:null});assert.deepEqual(r.models.lastRun,{action:'new',model:null,effort:null});
+ const ticket=await p.run({action:'review-start',kind:'plan'});
+ const saved=await p.run({action:'review-save',kind:'plan',ticket:ticket.ticket,text:'ok',model:'claude-fixture-b'});
+ assert.deepEqual(saved.models.planReview,{by:'claude-code',model:'claude-fixture-b'});
+ assert.deepEqual((await p.run({action:'status'})).models.planReview,{by:'claude-code',model:'claude-fixture-b'});
+});

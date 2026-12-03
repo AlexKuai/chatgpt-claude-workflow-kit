@@ -108,6 +108,17 @@
   - 第 3 步：`kit.ok` 为 `false`，列出缺失或不一致的文件，并提示完整复制。
 - **记录：** 三次 doctor 输出中的 `kit` 字段。
 
+## M9 显示实际模型
+
+- **步骤：**
+  1. 记下 `~/.codex/config.toml` 中的 `model` 和 `model_reasoning_effort`，以及 Claude Code 当前的 `/model`。
+  2. 依次运行 `/chatgpt-new`、`/claude-review-plan`、`/chatgpt-implement`、`/claude-review-result`，最后运行 `/chatgpt-status`。
+- **期望：**
+  - Codex 阶段末尾显示“模型：Codex <型号>（推理强度 <值>）”，与 Codex 配置一致。
+  - Claude 阶段末尾显示“模型：Claude <型号>”，与当前会话一致；会话信息没写明型号时显示“未记录具体型号”。
+  - `/chatgpt-status` 按计划、计划评审、最近运行、成果评审列出模型。
+- **记录：** 各阶段显示的模型行和 status 中的 `models`。
+
 ## 记录模板
 
 ```text
