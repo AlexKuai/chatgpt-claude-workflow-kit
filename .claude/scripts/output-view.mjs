@@ -40,7 +40,7 @@ const REVIEW_KEYS=['kind','ticket','reviewer','model','at','file'];
 const SHOWS_RULES=['status','doctor'];
 // Steps that only record answers, a review, a draft or an approval. Their next step reads status when it needs
 // the rest; repeating the whole task here was most of what filled Claude's context on a long task.
-const SMALL_STEPS=['approve','record-answers','review-questions','review-record-answers','review-save','plan-questions','plan-record-answers','plan-cancel'];
+const SMALL_STEPS=['plan-save','approve','record-answers','review-questions','review-record-answers','review-save','plan-questions','plan-record-answers','plan-cancel'];
 const TASK_DETAIL=['delivery','runHistory','snapshotStatus','implementation','requirements','questionHistory','reviewHistory','creation','projectChecks'];
 const CONTRACT=['deliverables','allowedChanges','excludedChanges','acceptanceCriteria'];
 export function compactView(result,{action}={}){
@@ -74,6 +74,11 @@ export function compactView(result,{action}={}){
     for(const key of TASK_DETAIL)delete out[key];
     if(out.executionSummary)for(const key of CONTRACT)delete out.executionSummary[key];
     if(out.lastRun){const {id,action:step,status,model}=out.lastRun;out.lastRun={id,action:step,status,model:model||null};}
+  }
+  // Claude shows Codex's findings; the goal is at the top of plan.md, and the run record stays for approvals and leftovers.
+  if(action==='codex-review-plan'){
+    for(const key of ['delivery','requirements','runHistory','snapshotStatus','implementation'])delete out[key];
+    if(out.executionSummary)for(const key of CONTRACT)delete out.executionSummary[key];
   }
   // A plan review checks the plan against the contract and requirements; the last delivery is for result reviews.
   if(action==='review-start'&&result.kind==='plan')delete out.delivery;

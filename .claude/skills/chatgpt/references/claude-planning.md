@@ -13,12 +13,14 @@
 
 每个请求都带入口给出的 `sessionId`，按 [runner.md](runner.md) 写请求文件后调用。
 
-- `new` 加 `"planner":"claude"`：其余字段与 `/chatgpt-new` 相同（`requestId`、`suggestedTask`、完整 `text`）。创建并绑定任务，不调用 Codex，返回 `ticket`。返回 `creationReplay: true` 时按 `/chatgpt-new` 的重放规则处理，票据见 `authoring.ticket`。
-- `plan-start`：`kind` 为 `plan`（重新规划当前任务）或 `revise`（按已保存的计划评审修订），可选 `text` 为用户的补充说明。`revise` 要求当前计划评审有效，返回 `sourceReviewFile`。同一种未完成规划会返回原票据；计划在此期间被改动时归档旧票据并开新票。返回 `reviewNotice` 时先向用户展示。
+- `new` 加 `"planner":"claude"`：其余字段与 `/chatgpt-new` 相同（`requestId`、`suggestedTask`、完整 `text`）。创建并绑定任务，不调用 Codex，返回 `ticket` 和 `draftFile`。返回 `creationReplay: true` 时按 `/chatgpt-new` 的重放规则处理，票据见 `authoring.ticket`。
+- `plan-start`：`kind` 为 `plan`（重新规划当前任务）或 `revise`（按已保存的计划评审修订），可选 `text` 为用户的补充说明。`revise` 要求当前计划评审有效（执行受阻且未改文件时除外），返回 `sourceReviewFile`。返回的 `draftFile` 已预填当前计划正文（不含目标头）。同一种未完成规划会返回原票据；计划在此期间被改动时归档旧票据并开新票。返回 `reviewNotice` 时先向用户展示。
 - `plan-questions`：`ticket`、`questions`（1–3 个，唯一 `id` 与问题原文，`header` 不超过 12 字，`multiSelect`，2–4 个选项或 `[]`），可选 `text` 笔记。未答完上一轮前不能加新一轮。
 - `plan-record-answers`：`ticket`、`roundId`、`answers: [{id,answer}]`，每批真实回答后立即保存。
-- `plan-save`：`ticket`、`plan`（执行细节 Markdown）、`contract`、可选 `model`（会话信息中写明的当前模型 ID；不知道就省略，不编造）。所有问题答完才能保存。先保存草稿再写 plan.md；中断后**省略 plan 和 contract** 重试同一票据即使用原草稿。相同票据完成后的重复保存只返回状态，内容不同会被拒绝。
+- `plan-save`：`ticket`、`fromDraft: true`（读取 `draftFile`；也可以改用 `plan` 直接给出正文）、`contract`（已有计划时省略即沿用当前目标）、可选 `model`（会话信息中写明的当前模型 ID；不知道就省略，不编造）。所有问题答完才能保存。先保存草稿再写 plan.md；中断后**省略 plan 和 contract** 重试同一票据即使用原草稿。相同票据完成后的重复保存只返回状态，内容不同会被拒绝。
 - `plan-cancel`：`ticket`。只在用户明确要求放弃这次 Claude 规划时调用；已保存的问答进入历史，原计划和评审保持不变。
+
+计划写在 `draftFile` 里：新计划用 Write 写一次；修订时只读要改的部分，用 Edit 局部修改，不整份重写，也不另写脚本拼请求。
 
 `authoring.stale: true` 表示规划开始后计划已被其他操作改变：说明情况，按入口重新 `plan-start`，旧回答只作历史线索。
 
@@ -40,13 +42,13 @@
 
 ## 修订（`/claude-revise-plan`）
 
-读 `sourceReviewFile`（通常是 Codex 的评审）、当前 plan.md、原始需求和已保存问答。返回 `sourceKind: execution` 时，依据是 Codex 执行受阻时的报告（没有改动文件）：逐条到项目中核实受阻原因，计划中写明怎么解决；这样的修订不沿用旧评审。修订时只改评审意见和用户决定涉及的部分，其余内容（包括前几轮已接受的内容）保持原样，不删短、不丢失。逐条核实每个发现：接受的改进计划，不接受的说明理由，并把“接受 / 不接受及原因”写进计划正文的一节。评审中的“需要用户决定的问题”用问答协议问用户，不替用户决定。新增需求或范围变化要提问确认。
+读 `sourceReviewFile`（通常是 Codex 的评审）、当前 plan.md、原始需求和已保存问答。返回 `sourceKind: execution` 时，依据是 Codex 执行受阻时的报告（没有改动文件）：逐条到项目中核实受阻原因，计划中写明怎么解决；这样的修订不沿用旧评审。修订时只改评审意见和用户决定涉及的部分，其余内容（包括前几轮已接受的内容）保持原样，不删短、不丢失。逐条核实每个发现：接受的改进计划，不接受的说明理由，计划正文只保留一节 `## 评审意见处理`，每轮更新为一张累计表（来源与编号、采纳或不采纳、一句理由），执行受阻的处理也记在里面；不按轮追加新节，各轮原文留在评审和执行报告里。评审中的“需要用户决定的问题”用问答协议问用户，不替用户决定。新增需求或范围变化要提问确认。
 
 交付目标（`contract`）不变时，原评审继续有效，可以直接 `/chatgpt-implement`（返回 `reviewCarriedOver: true`）。目标有任何变化都需要重新评审：推荐 `/chatgpt-review-plan`，也可以在实现前的卡片中选择跳过。
 
 ## 结束
 
-保存成功后展示任务 ID、计划版本、交付目标摘要和 plan.md 路径，以及一行 `模型：Claude <models.plan.model>`（为 null 时写“模型：Claude 当前会话模型（未记录具体型号）”），然后停下，不自动评审或实现。下一步：
+保存成功后展示任务 ID、计划版本、交付目标摘要（沿用时写“交付目标未变”）和 plan.md 路径，以及一行 `模型：Claude <models.plan.model>`（为 null 时写“模型：Claude 当前会话模型（未记录具体型号）”），然后停下，不自动评审或实现。下一步：
 
 - 新计划：推荐 `/chatgpt-review-plan` 让 Codex 评审；也可以直接 `/chatgpt-implement`，会出现评审选择卡片。
 - 沿用评审的修订：`/chatgpt-implement`。

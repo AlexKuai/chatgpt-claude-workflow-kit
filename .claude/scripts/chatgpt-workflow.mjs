@@ -17,7 +17,7 @@ const PLANNING=['new','plan','revise-plan','answer'];
 // Added to the Codex prompts; each applies only when the work involves code, so document tasks are unchanged.
 const CODE_DESIGN=' When the plan changes code, include a section titled "## 设计要点" covering: affected modules and interfaces; fit with existing architecture and conventions; data or interface compatibility and migration; test plan (tests to add or update and existing checks to run); risks and rollback. Give a one-line reason for an item that does not apply instead of padding it; the section is not needed for document-only work.';
 // A field run lost an accepted legal checklist when a revision rewrote the whole plan.
-const KEEP_REVISION=' In this revision change only what the review findings and the decisions of the user touch, and keep every other part of the current plan as it is: do not shorten, summarize or drop content accepted in earlier rounds.';
+const KEEP_REVISION=' In this revision change only what the review findings and the decisions of the user touch, and keep every other part of the current plan as it is: do not shorten, summarize or drop content accepted in earlier rounds. Keep one cumulative review-handling table (source and finding ID, accepted or not, a one-line reason) and update it each round instead of adding a new section per round; the round-by-round text stays in the review reports.';
 const CODE_PLAN_REVIEW=' For a plan that changes code, check its 设计要点 item by item against the source; a missing item that matters is major.';
 const CODE_EXECUTION=' When you change code behavior, add or update tests that cover the change (before the change where practical), follow the project\'s existing structure, naming and style, never delete, skip or weaken existing tests or assertions, and in verification list each check command you actually ran with its result.';
 const string={type:'string'};
@@ -486,6 +486,23 @@ function validReview(root,dir,state,kind) {
 }
 // A run that failed before changing anything: nothing to review, safe to start again.
 const failedUnchanged=d=>d?.assessment==='execution-failed'&&d.changesDetected===false;
+// Claude writes its plan in this file and edits only what changes, instead of rewriting the whole plan into a JSON
+// request. A revision starts from the current plan body; the goal header is generated from the contract.
+const draftPath=(dir,ticket)=>path.join(dir,'plan-drafts',`${ticket}.md`);
+function openDraft(dir,state,a){
+  const file=draftPath(dir,a.ticket);directory(path.dirname(file));
+  if(a.kind==='new'||!state.plan?.contract||fs.existsSync(file))return {draftFile:file};
+  const header=renderPlan(state.plan.contract,''),current=read(path.join(dir,'plan.md'));
+  if(!current.startsWith(header))return {draftFile:file,draftNote:'当前 plan.md 与交付目标头对不上，草稿没有预填；请读 plan.md 后写入草稿。'};
+  fs.writeFileSync(file,current.slice(header.length));
+  return {draftFile:file};
+}
+function readDraft(dir,a){
+  const file=draftPath(dir,a.ticket);
+  if(!fs.existsSync(file))fail(`没有找到计划草稿 ${file}；先把计划写进这个文件再保存。`);
+  const text=read(file);if(!text.trim())fail(`计划草稿 ${file} 为空。`);
+  return text;
+}
 // Codex stopped on the current plan before changing any file. Its report says what the plan got wrong, so it can
 // be the basis of a revision, and there is no result to review. An investigation's report is its result.
 function blockedRun(dir,state){
@@ -736,7 +753,7 @@ export async function execute(projectRoot,request,options={}) {
         let stale=false,sourceError;
         try{stale=state.reviewSession.version!==sourceVersion(root,dir,state,state.reviewSession.kind,getSnapshot);if(stale)sourceError=staleDetail(root,state.reviewSession,getSnapshot()).trim()||undefined;checkReviewEvidence(root,state.reviewSession,getSnapshot);}catch(e){stale=true;sourceError=e.message;}
         result.reviewSession={...state.reviewSession,stale,sourceError};result.resumeOwner='claude';
-      }else if(state.authoring){result.authoring={...state.authoring,stale:state.authoring.baseVersion!==authoringBase(state)};result.resumeOwner='claude-plan';}
+      }else if(state.authoring){result.authoring={...state.authoring,stale:state.authoring.baseVersion!==authoringBase(state),draftFile:draftPath(dir,state.authoring.ticket)};result.resumeOwner='claude-plan';}
       else if(state.pendingQuestions)result.resumeOwner='codex-questions';
       else result.resumeOwner='codex';
       return result;
@@ -767,7 +784,7 @@ export async function execute(projectRoot,request,options={}) {
       save(activeFile,{task:id}); // Compatibility metadata only; never used to select a task.
     }
     if(request.action==='use')return view();
-    if(request.action==='new'&&request.planner==='claude')return {...view(),ticket:state.authoring.ticket,kind:'new'};
+    if(request.action==='new'&&request.planner==='claude')return {...view(),ticket:state.authoring.ticket,kind:'new',...openDraft(dir,state,state.authoring)};
     if(request.action==='resume'&&!state.threadId&&state.planner==='claude')
       return {...view(),note:'此任务由 Claude 规划，尚未建立 Codex 会话，没有可恢复的 Codex 内容。下一次 /chatgpt-review-plan、/chatgpt-implement 或 /chatgpt-plan 会新建会话。'};
     if(request.action==='resume'&&!state.threadId){
@@ -864,7 +881,7 @@ export async function execute(projectRoot,request,options={}) {
         if(a.kind!==request.kind&&!(a.kind==='new'&&request.kind==='plan'))fail('另一种 Claude 规划尚未完成。请先用 /chatgpt-resume 完成，或由用户明确放弃。');
         if(a.baseVersion===authoringBase(state)){
           if(focus!==null&&focus!==a.focus){a.focus=focus;delete a.draft;persist();}
-          return {...view(),ticket:a.ticket,kind:a.kind};
+          return {...view(),ticket:a.ticket,kind:a.kind,...openDraft(dir,state,a)};
         }
         archiveAuthoring(state,'superseded-source-changed');
       }
@@ -872,7 +889,7 @@ export async function execute(projectRoot,request,options={}) {
       const gap=request.kind==='plan'&&REVIEW_GAPS[resultGap()];
       state.authoring={ticket:crypto.randomUUID(),kind:request.kind,baseVersion:authoringBase(state),startedAt:now(),rounds:[],focus,previousPhase:state.phase,...(sourceReview?{sourceReview}:{})};
       state.phase='claude-planning';persist();
-      return {...view(),ticket:state.authoring.ticket,kind:request.kind,...(sourceReview?{sourceReviewFile:sourceReview.file,...(sourceReview.kind==='execution'?{sourceKind:'execution'}:{})}:{}),
+      return {...view(),ticket:state.authoring.ticket,kind:request.kind,...openDraft(dir,state,state.authoring),...(sourceReview?{sourceReviewFile:sourceReview.file,...(sourceReview.kind==='execution'?{sourceKind:'execution'}:{})}:{}),
         ...(gap?{reviewNotice:`${gap.notice}，保存新计划后不能再单独评审；规划时请核对未完成项与遗留问题。`}:{})};
     }
     if(request.action==='plan-questions'){addRound(currentAuthoring(),request,'planning');persist();return view();}
@@ -891,7 +908,12 @@ export async function execute(projectRoot,request,options={}) {
       }
       const a=currentAuthoring();
       if(missingReviewAnswers(a))fail('Answer all Claude planning questions before saving the plan.');
-      const draft=request.plan===undefined&&request.contract===undefined?a.draft:{plan:request.plan,contract:request.contract,model:request.model?.trim()||null};
+      if(request.fromDraft!==undefined&&request.fromDraft!==true)fail('fromDraft 只能为 true。');
+      if(request.fromDraft&&request.plan!==undefined)fail('plan 和 fromDraft 只能二选一。');
+      // A goal left out of a draft save keeps the current one; a new plan has none to keep.
+      const goal=request.contract??(request.fromDraft&&a.kind!=='new'?state.plan?.contract:undefined);
+      if(request.fromDraft&&!goal)fail('新计划需要提供 contract（交付目标）。');
+      const draft=request.plan===undefined&&request.contract===undefined&&!request.fromDraft?a.draft:{plan:request.fromDraft?readDraft(dir,a):request.plan,contract:goal,model:request.model?.trim()||null};
       if(!draft)fail('No saved plan draft. Supply plan and contract.');
       const parsed=parsePlanning(JSON.stringify({status:'ready',plan:draft.plan,questions:[],contract:draft.contract}));
       a.draft=draft;persist(); // Durable outbox before plan.md changes; a retry without plan/contract reuses it.
