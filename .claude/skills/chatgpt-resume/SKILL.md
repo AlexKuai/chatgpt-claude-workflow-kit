@@ -3,7 +3,7 @@ name: chatgpt-resume
 description: 恢复问答、首次规划启动失败或原会话的只读回顾。
 hooks:
   PreToolUse:
-    - matcher: "Bash|PowerShell|Write"
+    - matcher: "Bash|PowerShell|Write|Edit"
       hooks:
         - type: command
           command: node

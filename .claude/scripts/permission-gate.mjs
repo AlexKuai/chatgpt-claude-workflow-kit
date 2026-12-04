@@ -34,14 +34,17 @@ export function evaluate(input,root){
   if(!validId(session))return null;
   // Subagents may run in another mode; only the main conversation decides how Codex approvals are routed.
   if(['Bash','PowerShell','Write'].includes(tool)&&!input.agent_id)try{recordMode(root,session,mode||'unknown');}catch{/* an old record expires after a few minutes; without one approvals are declined */}
-  if(tool==='Write'){
+  if(tool==='Write'||tool==='Edit'){
     if(mode==='plan'||typeof args.file_path!=='string'||!path.isAbsolute(args.file_path))return null;
     const file=path.resolve(args.file_path);
     for(const base of stateFolders(root)){
       const inbox=path.join(base,'inbox');
-      if(samePath(path.dirname(file),inbox)&&/^request-[A-Za-z0-9_-]+\.json$/.test(path.basename(file))&&realDirectory(base)&&realDirectory(inbox))return decide('allow','工作流请求文件');
+      if(tool==='Write'&&samePath(path.dirname(file),inbox)&&/^request-[A-Za-z0-9_-]+\.json$/.test(path.basename(file))&&realDirectory(base)&&realDirectory(inbox))return decide('allow','工作流请求文件');
       const parts=path.relative(base,file).split(path.sep);
-      if(parts.length===4&&parts[0]==='tasks'&&/^[a-z0-9][a-z0-9_-]{0,63}$/.test(parts[1])&&parts[2]==='review-notes'&&new RegExp(`^${UUID}\\.md$`).test(parts[3])
+      // Claude's plan draft: written once, then edited in place.
+      if(parts.length===4&&parts[0]==='tasks'&&/^[a-z0-9][a-z0-9_-]{0,63}$/.test(parts[1])&&parts[2]==='plan-drafts'&&new RegExp(`^${UUID}\\.md$`).test(parts[3])
+        &&realDirectory(base)&&realDirectory(path.join(base,'tasks',parts[1]))&&realDirectory(path.join(base,'tasks',parts[1],'plan-drafts')))return decide('allow','计划草稿');
+      if(tool==='Write'&&parts.length===4&&parts[0]==='tasks'&&/^[a-z0-9][a-z0-9_-]{0,63}$/.test(parts[1])&&parts[2]==='review-notes'&&new RegExp(`^${UUID}\\.md$`).test(parts[3])
         &&realDirectory(base)&&realDirectory(path.join(base,'tasks',parts[1]))&&realDirectory(path.join(base,'tasks',parts[1],'review-notes')))return decide('allow','评审笔记');
     }
     return null;

@@ -5,7 +5,7 @@ argument-hint: "[补充需求或讨论内容]"
 disable-model-invocation: true
 hooks:
   PreToolUse:
-    - matcher: "Bash|PowerShell|Write"
+    - matcher: "Bash|PowerShell|Write|Edit"
       hooks:
         - type: command
           command: node

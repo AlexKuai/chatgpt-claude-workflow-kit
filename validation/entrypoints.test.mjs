@@ -32,7 +32,10 @@ const skillMeta=name=>fs.readFileSync(path.join(root,'.claude','skills',name,'SK
 const entries=fs.readdirSync(path.join(root,'.claude','skills'));
 test('every entry that calls the runner registers the same permission gate; nothing else is hooked',()=>{
   for(const name of entries.filter(n=>n!=='claude-review')){
-    const meta=skillMeta(name);
+    // Claude-planning entries also edit the plan draft in place.
+    const drafting=['claude-new','claude-plan','claude-revise-plan','chatgpt-resume'].includes(name),raw=skillMeta(name);
+    assert.equal(raw.includes('matcher: "Bash|PowerShell|Write|Edit"'),drafting,name);
+    const meta=raw.replace('matcher: "Bash|PowerShell|Write|Edit"','matcher: "Bash|PowerShell|Write"');
     assert.match(meta,/\nhooks:\n  PreToolUse:\n    - matcher: "Bash\|PowerShell\|Write"\n      hooks:\n        - type: command\n          command: node\n          args: \["\$\{CLAUDE_PROJECT_DIR\}\/\.claude\/scripts\/permission-gate\.mjs"\]\n/,name);
     assert.equal(meta.match(/type: command/g).length,1,name);
   }

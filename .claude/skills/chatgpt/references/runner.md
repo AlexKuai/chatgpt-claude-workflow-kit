@@ -33,7 +33,7 @@ Every task request includes `sessionId`, supplied by `${CLAUDE_SESSION_ID}` in t
 
 本 Kit 在 Manual 或 Auto 中运行所有需要持久化的流程，各阶段之间不切入/切回 Plan。原因是 Codex 规划子进程虽只读，宿主仍要写计划、状态和问答，Claude 评审也要保存票据与报告。若已知当前在 Plan，先说明计划/问答/评审等记录需要写入，请用户手动切到 Manual 或 Auto；在切换前不创建请求文件、不调用写状态动作、不保存评审笔记。纯帮助、status 和 doctor 可使用下面的只读调用方式；use/unlock 等写元数据动作同样遵守此规则。不猜测当前模式，不自动切换模式、不修改权限，不通过调整权限或改写命令绕过拒绝。不要调用 `ExitPlanMode` 来启动 Claude 实现。
 
-入口 Skill 注册 `permission-gate.mjs` hook：请求文件写入、评审笔记写入及下面的固定格式 runner 调用不再逐次弹框；implement/fix/approve 只在用户输入 `/chatgpt-implement` 或 `/chatgpt-fix` 的当轮免弹框。**只有完整匹配的单条命令才适用**：runner 路径照抄入口给出的字符串并加双引号，不加变量、管道、重定向、`cd`、分号或换行。给本包命令加管道、前缀或第二条命令时，hook 会拒绝并要求单独运行；按提示改成单条命令重试即可，不要换写法绕过。其他不匹配的命令按普通权限流程处理。
+入口 Skill 注册 `permission-gate.mjs` hook：请求文件、评审笔记、计划草稿写入及下面的固定格式 runner 调用不再逐次弹框；implement/fix/approve 只在用户输入 `/chatgpt-implement` 或 `/chatgpt-fix` 的当轮免弹框。**只有完整匹配的单条命令才适用**：runner 路径照抄入口给出的字符串并加双引号，不加变量、管道、重定向、`cd`、分号或换行。给本包命令加管道、前缀或第二条命令时，hook 会拒绝并要求单独运行；按提示改成单条命令重试，不要换写法绕过。其他命令按普通权限流程处理。
 
 Preferred: use the Write tool to create a UTF-8 JSON request under `.chatgpt-workflow/inbox/request-<unique-id>.json`, **only if the current mode permits this metadata write**, then run:
 
