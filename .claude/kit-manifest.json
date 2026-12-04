@@ -2,7 +2,7 @@
  "version": "2026-12-02",
  "files": {
   "scripts/app-server-client.mjs": "de63c84d15332f85debe782d5271a0596d34e67d7702a419099cedb817f8a324",
-  "scripts/chatgpt-workflow.mjs": "da3ba8b1990f26771d893a8370bf3d7d9867ea78cea5c2f12fcec1c7361c2fbc",
+  "scripts/chatgpt-workflow.mjs": "447d52c5cb5af75f3091980a1796be909730338cba73f042077746351e113a88",
   "scripts/codex-bridge.mjs": "158270b5b281d9f34d42159764640f2d0fde01958025a76a34ca5d10ab4341d6",
   "scripts/control-store.mjs": "4e0646bcfb78ce80b00964da6e341e6486ceecd86da26a27344b793b202b44b3",
   "scripts/file-snapshot.mjs": "48f06917f4793939ab6a5393d5992df2b105b720230110b07e1615f83c603270",
@@ -23,23 +23,23 @@
   "skills/chatgpt-unlock/SKILL.md": "8352c23b0fd725b1c9991b5aa3d024474c746a6582e45e61b03666791184d074",
   "skills/chatgpt-use/SKILL.md": "9e7f6e29e67e5fd0a002e695ab75b5eadbca8ba8f3dcb4b5f348d2211cdecd4c",
   "skills/chatgpt/SKILL.md": "cfca9b1c794aa318c3af75457050af4b18651173cffae5fae6501e8b5a71eace",
-  "skills/chatgpt/references/claude-planning.md": "135c2fc2e95e204ff5a27e6b8dbc6244c5af04e7d141a8ff0f7348f041334784",
-  "skills/chatgpt/references/codex-run.md": "7a8119bad0baec563c578444083eeb67929e312818cc99cb0ebe3d1de99f8fc0",
+  "skills/chatgpt/references/claude-planning.md": "d7bec817d1cf45e3f70b1b2a582dcf99bcef1820796956ca51a24c271066cca0",
+  "skills/chatgpt/references/codex-run.md": "1829df5a861194deb152076c88943d6254df2ea596da4b56bdf48dfae93c215d",
   "skills/chatgpt/references/commands.md": "1bd5cd955e3df65368089a718534dd83ba02035b3fbe9880fa8d0fc4a23e1126",
   "skills/chatgpt/references/execution.md": "0a0051e7e95414a3147fb92222515d47551ed7f2c86d9e581519883ef4e9447a",
   "skills/chatgpt/references/internals.md": "db36a7a9b6a21b6bddfbd8d1769683deaba996fdf9cddd89421b1a29fe33ed99",
-  "skills/chatgpt/references/planning.md": "b3139fc560973caecf664485ec34a4a096c2eaeb289accdb7009e398e62871a9",
+  "skills/chatgpt/references/planning.md": "ec5e7f3fb637fa2964d30b60b219d38819fcad86465881cd7468abc539b4be10",
   "skills/chatgpt/references/resume.md": "596d63497e4baa53c77836876e0c4845db7abca365706415631f92239db044f5",
-  "skills/chatgpt/references/review-choice.md": "6ff8bbcaf6b9cd9348a85d8b8f9fe4f0bd94b78a2ee7dc3c504f1cd8b0e5f4f6",
+  "skills/chatgpt/references/review-choice.md": "ce240405b59eade8ac2108f99635f43465d0b9758ef9d4cb239b8d1b46122849",
   "skills/chatgpt/references/review-result.md": "8654805cf718299ba44e8168aac738238ce80740dd8ecc7ed18eb9f0b09e10a1",
   "skills/chatgpt/references/review.md": "ebaef8c6110969e28a389a05182bc45f630119bda9d7025fad40581fb9da2b17",
   "skills/chatgpt/references/runner.md": "dc2221ed73c4244cffe9cf2bb3f57996485ce26c79c1bc4837433eb3c08cbe9b",
-  "skills/chatgpt/references/status.md": "2e9d7c526a41c349dd9f13cd0f6b50cc15b2b444c22f04c8819171d77194134d",
+  "skills/chatgpt/references/status.md": "3436a39aa7ccb15654c46386c288eea53b9340b3c48b0dbf80f3a5f525190a07",
   "skills/claude-new/SKILL.md": "a822539bd9f68aba1bb84cd31f726adb789a7536089245023cbbf1f4329e1d01",
   "skills/claude-plan/SKILL.md": "d0caa55345ae82569bb34ea13a673f3fb7acb2b1424a3de8d8715791fd2f8973",
   "skills/claude-review-plan/SKILL.md": "d65c1f981f44e2c1ae1aa9664b21a4cbd87db65b4634cf44b0f5dd5b38d1e79e",
   "skills/claude-review-result/SKILL.md": "caf99659686af657ef0bd44ee4730c8e7c43027bcec2c774c242137edd0e9220",
   "skills/claude-review/SKILL.md": "72438b57e31536e4b0a5251299ea31ed01f771eea87ac2b1d2d1cc8d8825e382",
-  "skills/claude-revise-plan/SKILL.md": "a0b1677cde3e7b0411e6c768a27e79f048d5bf168faacd578ea2f40857a3bd7d"
+  "skills/claude-revise-plan/SKILL.md": "57aacc60430602308eaa43f9a6b233c50965faf68409ae1276cab71b3b088a39"
  }
 }

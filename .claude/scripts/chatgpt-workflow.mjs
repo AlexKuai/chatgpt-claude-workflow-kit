@@ -314,16 +314,19 @@ async function runCodex(root,dir,state,request,options,persist) {
   const kitBefore=writing&&transport==='exec'?kitFingerprint(root):null;
   const warnKitChanges=files=>{if(files.length)state.delivery.warnings.push(`执行期间工作流脚本或权限配置被修改：${files.join('、')}。继续前请核对或恢复这些文件。`);};
   const warnExecKitChanges=()=>{if(kitBefore)warnKitChanges(changedKitFiles(kitBefore,kitFingerprint(root)).map(f=>path.relative(root,f)));};
+  const late=writing&&state.lastRun?.leftoverProcesses?changedSinceRun(state,before):[];
   if(state.lastRun){state.runHistory=state.runHistory||[];state.runHistory.push({...state.lastRun});}
   state.lastRun={id:runId,action:request.action,trigger:request.trigger||request.action,status:'running',startedAt:now(),log,stderrFile,transport};persist();
   if(writing){
     state.delivery={runId,action:request.action,planVersion:state.approved.version,assessment:'running',outcome:null,warnings:[],...(state.approved.withoutReview?{planReview:'skipped'}:{}),
-      beforeSnapshot:artifact(dir,`${runId}.before.snapshot.json`,JSON.stringify(before,null,2))};persist();
+      beforeSnapshot:artifact(dir,`${runId}.before.snapshot.json`,JSON.stringify(before,null,2))};
+    if(late.length)state.delivery.warnings.push(`上次执行结束后项目文件又有变化（当时有 Codex 留下的残留进程）：${listFiles(late)}。这些变化算作本次执行前的状态，请核对。`);
+    persist();
   }
   const recorder=writing?commandRecorder():null;
   const recordCommands=()=>{const {log,summary}=recorder.result(checksView(root).checks||[]);
     state.delivery.commandLog=artifact(dir,`${runId}.commands.json`,JSON.stringify(log,null,2));state.delivery.commandSummary=summary;};
-  const warnLeftover=()=>{if(state.lastRun.leftoverProcesses)state.delivery.warnings.push('Codex 已结束，但它启动的残留进程仍占用输出（可能是插件更新或仍在运行的命令），本工具没有结束它。它之后仍可能改动文件，评审时请核对。');};
+  const warnLeftover=()=>{if(state.lastRun.leftoverProcesses)state.delivery.warnings.push('Codex 已结束，但它启动的残留进程仍占用输出（常见于插件或 MCP 服务），本工具没有结束它，也不需要你去查找。执行结束后文件如果又有变化，成果评审和下一次执行开始时会列出。');};
   artifact(dir,`${runId}.request.txt`,request.prompt);
   let result;
   try {
@@ -483,6 +486,33 @@ function validReview(root,dir,state,kind) {
 }
 // A run that failed before changing anything: nothing to review, safe to start again.
 const failedUnchanged=d=>d?.assessment==='execution-failed'&&d.changesDetected===false;
+// Codex stopped on the current plan before changing any file. Its report says what the plan got wrong, so it can
+// be the basis of a revision, and there is no result to review. An investigation's report is its result.
+function blockedRun(dir,state){
+  const d=state.delivery,no=why=>({why});let version;
+  try{version=planVersion(dir,state);}catch{return no('当前计划不完整');}
+  if(!d||d.planVersion!==version||!['implement','fix'].includes(d.action))return no('当前计划还没有执行记录');
+  if(state.plan?.contract?.kind==='investigate')return no('调研任务的报告本身就是成果，需要先评审');
+  if(!['blocked','partial'].includes(d.outcome))return no('上次执行没有受阻');
+  if(d.changesDetected!==false)return no('上次执行改动了文件（或无法确认），需要先评审成果');
+  const file=[d.structuredResult,d.rawResult].find(f=>f&&fs.existsSync(f));
+  if(!file)return no('找不到上次执行的报告');
+  return {source:{kind:'execution',file,hash:hash(read(file)),runId:d.runId,outcome:d.outcome}};
+}
+// A revision needs a basis: Codex's report from a run that stopped on the plan, otherwise a current plan review.
+function revisionSource(root,dir,state){
+  const run=blockedRun(dir,state);if(run.source)return run.source;
+  try{return validReview(root,dir,state,'plan');}
+  catch(e){fail(`${e.message} 另一条路：执行受阻且没有改动文件时，可以直接按 Codex 的执行报告修订；这次不行，因为${run.why}。`);}
+}
+// A process Codex left behind can write after the run ended; name what changed since then.
+function changedSinceRun(state,current){
+  const file=state.delivery?.afterSnapshot;let after;
+  try{if(!file||!fs.existsSync(file))return [];after=json(file);if(after.hash===current.hash)return [];
+    return diffSnapshots(after,current).filter(c=>!(c.before?.type==='directory'&&c.after?.type==='directory')).map(c=>c.path);}
+  catch{return [];}
+}
+const listFiles=files=>`${files.slice(0,20).join('、')}${files.length>20?`，另有 ${files.length-20} 项`:''}`;
 // The reviewed flow re-runs a plan only after a fresh review; a skipped review must not weaken that.
 function planExecuted(state,version){
   const d=state.delivery;
@@ -520,6 +550,7 @@ function resultReviewState(root,dir,state,getSnapshot=snapshotReader(root)){
   if(typeof review?.version!=='string'||!review.version.startsWith(prefix)){
     if(d?.planVersion!==version)return answer('unavailable','没有可评审的执行成果。');
     if(failedUnchanged(d))return answer('unavailable','上次执行失败且未检测到文件变化，没有需要评审的成果。');
+    if(blockedRun(dir,state).source)return {...answer('none',`本轮执行受阻且没有改动文件，没有需要评审的成果；可用 ${state.plan.author==='claude'?'/claude-revise-plan':'/chatgpt-revise-plan'} 按执行报告直接修订计划。`),resultReviewNoChanges:true};
     return answer('none','本轮执行尚无成果评审。');
   }
   if(review.evidenceFormat!=='files-v1')return answer('invalid','已保存的成果评审为旧格式，请重新 /claude-review-result；历史记录保留。');
@@ -716,7 +747,7 @@ export async function execute(projectRoot,request,options={}) {
     };
     if(request.action==='status'){
       const getSnapshot=snapshotReader(root),result=view(getSnapshot);
-      Object.assign(result.executionSummary,planReviewState(root,dir,state,getSnapshot),resultReviewState(root,dir,state,getSnapshot));
+      Object.assign(result.executionSummary,planReviewState(root,dir,state,getSnapshot),resultReviewState(root,dir,state,getSnapshot),{revisableFromRun:!!blockedRun(dir,state).source});
       return result;
     }
     if(request.action==='use'){writeBinding(id);return view();}
@@ -777,7 +808,8 @@ export async function execute(projectRoot,request,options={}) {
       state.ticket={ticket,kind:request.kind,version};
       state.reviewSession={...state.ticket,startedAt:now(),rounds:[],snapshotFile,evidenceFormat:'files-v1',repositoryHash:evidence.hash,focus:request.text===undefined?null:textValue(request.text)};
       persist();saveReviewQuestions(dir,state);
-      return {...view(),ticket,kind:request.kind,version,snapshotFile};
+      const late=request.kind==='code'?changedSinceRun(state,evidence):[];
+      return {...view(),ticket,kind:request.kind,version,snapshotFile,...(late.length?{warnings:[`执行结束后项目文件又有变化：${listFiles(late)}。可能来自 Codex 留下的进程或手动修改，评审时把这些文件一并核对。`]}:{})};
     }
     const currentReview=()=>{
       const session=state.reviewSession;
@@ -836,11 +868,11 @@ export async function execute(projectRoot,request,options={}) {
         }
         archiveAuthoring(state,'superseded-source-changed');
       }
-      const sourceReview=request.kind==='revise'?validReview(root,dir,state,'plan'):null;
+      const sourceReview=request.kind==='revise'?revisionSource(root,dir,state):null;
       const gap=request.kind==='plan'&&REVIEW_GAPS[resultGap()];
       state.authoring={ticket:crypto.randomUUID(),kind:request.kind,baseVersion:authoringBase(state),startedAt:now(),rounds:[],focus,previousPhase:state.phase,...(sourceReview?{sourceReview}:{})};
       state.phase='claude-planning';persist();
-      return {...view(),ticket:state.authoring.ticket,kind:request.kind,...(sourceReview?{sourceReviewFile:sourceReview.file}:{}),
+      return {...view(),ticket:state.authoring.ticket,kind:request.kind,...(sourceReview?{sourceReviewFile:sourceReview.file,...(sourceReview.kind==='execution'?{sourceKind:'execution'}:{})}:{}),
         ...(gap?{reviewNotice:`${gap.notice}，保存新计划后不能再单独评审；规划时请核对未完成项与遗留问题。`}:{})};
     }
     if(request.action==='plan-questions'){addRound(currentAuthoring(),request,'planning');persist();return view();}
@@ -867,7 +899,7 @@ export async function execute(projectRoot,request,options={}) {
       const previousContractHash=state.plan?.contractHash,contractHash=hash(JSON.stringify(parsed.contract)),plan=renderPlan(parsed.contract,parsed.plan);
       const source=a.kind==='revise'?a.sourceReview:null;
       let sourceIntact=false;
-      if(source&&state.reviews?.plan?.ticket===source.ticket)try{sourceIntact=hash(read(source.file))===source.hash;}catch{/* a missing report is not carried over */}
+      if(source&&source.kind!=='execution'&&state.reviews?.plan?.ticket===source.ticket)try{sourceIntact=hash(read(source.file))===source.hash;}catch{/* a missing report is not carried over */}
       state.revision++;artifact(dir,'plan.md',plan);
       state.plan={revision:state.revision,hash:hash(plan),contract:parsed.contract,contractHash,author:'claude',model:draft.model||null};
       Object.assign(state,{planningStatus:'ready',pendingQuestions:null,approved:null,reviewedRevision:null,revisionReview:null,ticket:null,phase:'planned'});
@@ -917,7 +949,11 @@ export async function execute(projectRoot,request,options={}) {
     }else if(PLANNING.includes(request.action)&&state.pendingQuestions)fail('Pending questions exist. Submit answer or resume; do not discard unanswered questions.');
     const before=structuredClone(state);
     if(PLANNING.includes(request.action)) {
-      if(request.action==='revise-plan'){revisionReview=validReview(root,dir,state,'plan');context=`\n${revisionReview.reviewer==='codex'?'Codex':'Claude'} plan review:\n${read(revisionReview.file)}`;}
+      if(request.action==='revise-plan'){
+        const source=revisionSource(root,dir,state);
+        if(source.kind==='execution')context=`\nCodex execution report (stopped before changing any file; revise the plan to resolve what blocked it, and verify each blocker against the project first):\n${read(source.file)}`;
+        else {revisionReview=source;context=`\n${revisionReview.reviewer==='codex'?'Codex':'Claude'} plan review:\n${read(revisionReview.file)}`;}
+      }
       if(state.delivery){
         const {resultReview}=resultReviewState(root,dir,state);
         const judged=resultReview==='unavailable'?reviewBeforePlanning(state):resultReview;

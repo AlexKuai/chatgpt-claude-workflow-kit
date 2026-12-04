@@ -11,6 +11,7 @@
 
 - 问题中写明计划版本；`planReview` 为 `stale` 时附上 `planReviewNote` 中变化的文件；规划前的卡片附上 `resultReviewNote`，并说明：开始新规划后不能再单独评审这次成果。
 - `resultReviewOnlyAdded` 为 true 表示评审后只新增了文件，已评审的文件都没变（常见于用户为下一轮规划放入新材料）。这时选项顺序改为“跳过评审，继续规划（推荐）” / “先评审成果”，写明已评审的文件未变并列出新增文件；卡片照常出现，由用户选择。
+- `resultReviewNoChanges` 为 true（执行受阻且没改文件，没有成果可评审）时，选项顺序同上，并写明执行没有改动文件。
 - **选先评审**：计划评审按 `executionSummary.recommendedPlanReview` 调用对应 Skill：计划由 Claude 编写（`planAuthor: claude`）时调用 `chatgpt-review-plan`，否则调用 `claude-review-plan`；成果评审调用 `claude-review-result`。完成评审，然后停下。评审完成不等于授权实现或规划；请用户再次输入原命令，`/chatgpt-plan` 的原文要完整回显以便重发。
 - **选跳过**：立即继续，不再二次确认。实现用 `{"action":"approve","withoutReview":true}`，再 `implement`；规划直接调用 `plan`。
 - **取消、跳过问题、空白、超时都不算选择**：停下，不调用 `approve` 或 `plan`，状态不变。卡片不可用时改用文字提问并等待真实回答。

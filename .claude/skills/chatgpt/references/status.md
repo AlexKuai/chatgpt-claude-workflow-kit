@@ -8,7 +8,7 @@
 
 存在 `delivery` 时单独列出“Codex 调用状态 / 自报交付情况 / 成果待核实状态”：`completed` 自报已完成、`partial` 部分完成、`blocked` 受阻，均不代表验收通过。`invalid-result` 显示“结果待核对”，读取原始输出并建议 `/claude-review-result`，不重跑。`execution-failed` 检查错误和实际改动。展示未完成事项和 warnings；无变化的修改任务同时展示解释和验证依据。`deliveryMatchesCurrentPlan=false` 时标注是历史执行结果，不据此宣布当前计划完成。`lastRun` 可能是只读回顾，不能替代 delivery 的执行记录。
 
-`lastRun.leftoverProcesses` 为 true 时说明：Codex 已结束，但有残留进程未退出，可能仍会改动文件；本工具没有结束它。`threadHistory` 列出被替换的旧 UUID。
+`lastRun.leftoverProcesses` 为 true 时说明：有残留进程未退出，本工具没有结束它；之后的文件变化会在评审和下次执行时列出。`threadHistory` 列出被替换的旧 UUID。
 
 按 `models` 列出各阶段的模型；null 写“未记录具体型号”，不补造。
 
