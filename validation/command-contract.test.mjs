@@ -39,3 +39,12 @@ test('public documentation supports ordinary folders, bounded backups and explic
  assert.match(read('.claude/skills/chatgpt/references/status.md'),/Git 不可用是正常状态/);
  assert.match(read('.claude/skills/chatgpt/references/internals.md'),/--skip-git-repo-check/);
 });
+test('README says a continued Claude session keeps its task, and resume is only for unfinished work',()=>{
+  const readme=fs.readFileSync(path.join(root,'README.zh-CN.md'),'utf8');
+  const section=readme.slice(readme.indexOf('### 恢复最近或指定 Claude 会话'),readme.indexOf('### Claude 与 Codex 会话怎样对应'));
+  assert.match(section,/会话 ID 不变/);assert.match(section,/不需要重新绑定/);
+  assert.match(section,/直接输入下一条命令/);assert.match(section,/`\/chatgpt-status`/);
+  assert.match(section,/`\/chatgpt-resume` 不负责绑定/);
+  assert.match(section,/Codex 仍在运行或等待审批/);assert.match(section,/未完成的 Claude 规划/);
+  assert.match(readme,/不带 `-c`/);
+});
