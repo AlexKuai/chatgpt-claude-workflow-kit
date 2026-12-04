@@ -6,7 +6,7 @@ Codex plans; Claude only presents Codex's questions and saves the user's real an
 | --- | --- |
 | `new <requirements>` | `{"action":"new","text":"<完整需求>","suggestedTask":"<Claude建议名称>","requestId":"<本次新建UUID>"}`，同时传真实 sessionId。脚本生成实际任务 ID，新操作创建新任务，不覆盖已有任务；相同 requestId 重放只返回原状态。 |
 | `plan [message]` | `{"action":"plan","text":"<message>"}`. Read `status` first and apply [review-choice.md](review-choice.md) BEFORE calling `plan`. Continue discussion when no question round is pending; invalidates prior review/approval. 返回 `reviewNotice` 时原样展示。 If answering pending questions, use the answer protocol below instead. |
-| `revise-plan [focus]` | `{"action":"revise-plan","text":"<focus>"}`. Send saved Claude plan findings to the same Codex thread; change the plan only. Requires a current plan review; otherwise point to `/claude-review-plan`. |
+| `revise-plan [focus]` | `{"action":"revise-plan","text":"<focus>"}`. Send saved Claude plan findings to the same Codex thread; change the plan only. Requires a current plan review; otherwise point to `/claude-review-plan`. 执行受阻且没有改动文件时，改用 Codex 的执行报告作为依据，不需要计划评审。 |
 
 For new, preserve all arguments as requirements; ask only when requirements are empty and generate the suggested name/request UUID as the entry directs. Only explicit resume or planning actions enter the planning question loop.
 
