@@ -27,3 +27,10 @@ test('the README explains both points',()=>{
   assert.match(readme,/完整评审，另外按/);
   assert.match(readme,/成果评审通过后还想改/);
 });
+test('the README covers self-found issues and switching to another approach',()=>{
+  const readme=read('README.zh-CN.md');
+  assert.match(readme,/自己测出问题或想换方案/);
+  assert.match(readme,/`\/claude-review-result 完整评审；另外我自测发现/);
+  assert.match(readme,/放弃方案 A，改用方案 B.{0,40}撤掉方案 A 的改动/);
+  assert.match(readme,/复制一份项目文件夹/);
+});
