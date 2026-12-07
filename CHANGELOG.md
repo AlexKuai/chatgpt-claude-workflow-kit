@@ -2,6 +2,14 @@
 
 新版在上。README 只描述当前行为；这里保留各版本当时的说明原文，其中部分内容已被后续版本修改；对执行和评审一方的称呼已统一改为 Codex。
 
+## 2026-12-07 下一步提示列出自测发现问题和换方案两种走法
+
+命令和流程不变。
+
+- **成果评审结束：** 除了 `/chatgpt-fix`，还提示：自测还发现问题时在 `/claude-review-result` 后写明问题重新评审；想换方案用 `/chatgpt-plan` 或 `/claude-plan`。
+- **实现或修复结束：** 建议 `/claude-review-result` 时同样提示这两种走法。
+- **计划评审规则单独成文件：** 只用于计划评审的规则从 `references/review.md` 原样移到 `references/review-plan.md`，只有 `/claude-review-plan` 读取。`/claude-review-result` 每次少读约 0.7 KB，为提示留出空间。
+
 ## 2026-12-07 说明自测发现问题和想换方案时的走法
 
 只改文档，命令和流程不变。

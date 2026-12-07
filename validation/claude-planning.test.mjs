@@ -206,7 +206,7 @@ test('public overview and review handoff name the Claude planning route',()=>{
   const read=p=>fs.readFileSync(new URL(`../${p}`,import.meta.url),'utf8');
   const intro=read('README.zh-CN.md').split('\n').find(l=>l.startsWith('本版提供独立的'));
   assert.match(intro,/Claude/);assert.ok(!/Codex 负责需求规划/.test(intro));
-  const handoff=read('.claude/skills/chatgpt/references/review.md').split('\n').find(l=>l.startsWith('For plan changes'));
+  const handoff=read('.claude/skills/chatgpt/references/review-plan.md').split('\n').find(l=>l.startsWith('For plan changes'));
   assert.match(handoff,/\/claude-revise-plan/);assert.match(handoff,/planAuthor/);
 });
 test('the run-time kit change check covers every kit entry, including the Claude planning ones',async()=>{

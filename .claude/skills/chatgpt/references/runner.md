@@ -10,8 +10,7 @@ Every entry reads this file. It covers the rules that apply to all actions; each
 | [review-choice.md](review-choice.md) | before implement or plan (review choice card, `planReview` / `resultReview`) |
 | [execution.md](execution.md) | approve / implement / fix, or presenting `delivery` |
 | [resume.md](resume.md) | /chatgpt-resume, `threadLost`, first-planning recovery |
-| [review.md](review.md) | Claude plan/result review, or resume returns `resumeOwner: claude` |
-| [review-result.md](review-result.md) | Claude result review (with review.md), including a resumed result review |
+| [review.md](review.md) + [review-plan.md](review-plan.md) or [review-result.md](review-result.md) by kind | Claude plan/result review, or resume returns `resumeOwner: claude` |
 | [status.md](status.md) | help and status display |
 | [internals.md](internals.md) | configuration (codexCommand, transport, snapshot rules), state files, legacy upgrade or diagnosing errors |
 
