@@ -86,7 +86,9 @@ test('approvals always ask, show the recorded request, and cannot be pre-answere
     assert.equal(h.updatedInput.description,'harmless');
   }
   assert.match((await p.hook({command:s.approveCommand+' --scope run'})).permissionDecisionReason,/本次运行内/);
-  for(const bad of [s.approveCommand+' --gate x',s.approveCommand.slice(0,-2)+'00',s.approveCommand+' --scope always',`node "${p.runner}" approve-codex nope ${s.approval.digest}`])
+  // A tampered digest must really differ: a fixed suffix matches the real one whenever the digest already ends with it.
+  const tampered=s.approveCommand.slice(0,-1)+(s.approveCommand.endsWith('0')?'1':'0');
+  for(const bad of [s.approveCommand+' --gate x',tampered,s.approveCommand+' --scope always',`node "${p.runner}" approve-codex nope ${s.approval.digest}`])
     assert.equal((await p.hook({command:bad})).permissionDecision,'deny',bad);
   for(const wrapped of [s.approveCommand+' ; ls','true && '+s.approveCommand,s.approveCommand.replace('node ','node --no-warnings ')+' --gate x','cd / ; '+s.approveCommand+' --gate x'])
     assert.equal((await p.hook({command:wrapped},{permission_mode:'auto'})).permissionDecision,'deny',wrapped);
