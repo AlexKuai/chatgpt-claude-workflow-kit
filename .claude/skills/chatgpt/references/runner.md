@@ -59,7 +59,7 @@ node "<runner>" status
 node "<runner>" doctor
 ```
 
-Argument-free status lists tasks only because it has no Claude session ID. Do not create a request file for a read-only status check. Status never creates state. All other actions except doctor may write metadata. If shell invocation or any policy blocks the helper, report the actual operation and follow the normal permission flow; do not disguise it as a read-only shell command or work around a denial.
+Do not create a request file for a read-only status check. Status never creates state. All other actions except doctor may write metadata. If shell invocation or any policy blocks the helper, report the actual operation and follow the normal permission flow; do not disguise it as a read-only shell command or work around a denial.
 
 `approve-codex` 只使用返回的 `approveCommand`，由权限框确认后执行；见 [codex-run.md](codex-run.md)。
 

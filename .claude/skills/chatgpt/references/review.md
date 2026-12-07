@@ -1,16 +1,16 @@
 # Claude review and durable questions
 
-Perform the review yourself, inline in the **current Claude Code session model**. Do not delegate review or review questions to Codex, invoke /codex:review, launch another Claude, or implement findings. Answer in Chinese. Exact model attribution is optional; use null when unavailable rather than inventing it.
+Perform the review yourself, inline in the **current Claude Code session model**. Do not delegate review or review questions to Codex, invoke /codex:review, launch another Claude, or implement findings. Answer in Chinese.
 
 The entry supplies fixed kind `plan` or `result`; legacy `code` means result. On /chatgpt-resume, use the saved reviewSession.kind. Read [runner protocol](runner.md) and include the entry's current `sessionId` in every request. Use the absolute runner path from the entry, not a path relative to this references directory. No binding means explicit task selection, never the last project task.
 
-在 Manual 或 Auto 模式评审，不提示用户切回 Plan。读取交付物不修改业务文件，但创建评审票据、保存问题、回答、笔记和报告都要写工作流文件。若已知当前在 Plan，应在这些写入前说明原因，请用户手动切到 Manual 或 Auto 后继续；纯读取可进行，但不能声称已完成可供后续修复使用的持久评审。评审自身的命令仍需要正常工具审批；常用 Playwright 操作在本次 `/claude-review-result` 当轮免弹框，脚本执行与文件上传不在其内。不要自动改模式、修改权限或伪装写入。浏览器和测试服务按 [review-result.md](review-result.md) 执行。评审阶段不得修改业务交付物、依赖、测试断言、验收标准或格式；避免会重写受跟踪文件的检查。只评审是指令约束，不是 OS 沙箱；原生问答在两种模式中照常使用。只有保存成功才能声明记录已持久化。
+在 Manual 或 Auto 模式评审，不提示用户切回 Plan。读取交付物不修改业务文件，但创建评审票据、保存问题、回答、笔记和报告都要写工作流文件。若已知当前在 Plan，应在这些写入前说明原因，请用户手动切到 Manual 或 Auto 后继续；纯读取可进行，但不能声称已完成可供后续修复使用的持久评审。评审自身的命令仍需要正常工具审批；常用 Playwright 操作在本次 `/claude-review-result` 当轮免弹框，脚本执行与文件上传不在其内。不要自动改模式、修改权限或伪装写入。评审阶段不得修改业务交付物、依赖、测试断言、验收标准或格式；避免会重写受跟踪文件的检查。只评审是指令约束，不是 OS 沙箱；原生问答在两种模式中照常使用。只有保存成功才能声明记录已持久化。
 
 ## Review JSON actions
 
 None of these calls Codex.
 
-- `review-start`: `action`, `kind` (`plan`, `result`, or legacy `code`), optional `text` focus. Returns opaque `ticket`, source `version`, `reviewSession` and relevant paths/snapshot. Reuses an unfinished same-version review; changed source creates a new ticket and archives old answers without reusing them. Internal state/report kind `code` remains unchanged for compatibility.
+- `review-start`: `action`, `kind` (`plan`, `result`, or legacy `code`), optional `text` focus. Returns opaque `ticket`, source `version`, `reviewSession` and relevant paths/snapshot. Reuses an unfinished same-version review; changed source creates a new ticket and archives old answers without reusing them.
 - `review-questions`: `action`, `kind`, `ticket`, `questions` (1–3 unique IDs/texts, header <=12, multiSelect, 2–4 options or []), optional `text` notes. Saves a new round in reviewSession.rounds and returns pendingRoundId. Cannot replace an unanswered round.
 - `review-record-answers`: `action`, `kind`, `ticket`, `roundId`, `answers: [{id,answer}]`. Save any nonempty explicit subset immediately. Corrections to the current round replace that staged answer; earlier rounds remain historical. Every answer must be nonempty and match a unique ID.
 - `review-save`: `action`, `kind`, `ticket`, `text` full review, optional confirmed `model`: the current session's model ID when the session context states it, otherwise null; never guess. All review questions must be answered. Persists a draft first, then writes a report with verbatim Q&A appended and marks review complete. On interrupted save, omit text to retry reviewSession.draft unchanged. An identical completed save can be retried; changed text or source requires a new review. Model attribution is informational, not attestation.
@@ -19,7 +19,7 @@ None of these calls Codex.
 
 ## Start or resume
 
-1. Call `review-start` with fixed kind, current sessionId and optional user focus in `text`. Keep the returned opaque ticket, source version and snapshotFile. A valid unfinished review returns its original ticket/rounds; do not repeatedly start a new review. Read plan, relevant decisions, actual artifacts and saved notes. When the returned `delivery.shortened` exists, read its `fullRecord` first: the printed delivery is incomplete.
+1. Call `review-start` with fixed kind, current sessionId and optional user focus in `text`. Keep the returned opaque ticket, source version and snapshotFile. A valid unfinished review returns its original ticket/rounds; do not repeatedly start a new review. Read plan, relevant decisions, actual artifacts and saved notes. When the returned `delivery.shortened` exists, read its `fullRecord` first: the printed delivery is incomplete. 用户的关注点（如按某个技能或标准检查）是附加重点，不缩小评审范围；用户明确要求只看某部分时，其余写进未检查范围，结论写“检查不完整”。
 2. If /chatgpt-resume returned a reviewSession, continue that session. If `stale: true`, explain what changed and call review-start for its kind to obtain a new ticket, then reinspect the current sources. Old rounds are historical evidence, not decisions automatically carried over. If the plan was edited outside the workflow and review-start rejects it, use /chatgpt-plan to reconcile/re-plan, then obtain a fresh review; never force-save the old ticket.
 3. Resume pending round answers before asking any new questions. When there are no unanswered questions and reviewSession.draft exists, retry `review-save` with ticket and kind and **omit text** to use the exact saved draft. Retry once per user continuation; another failure stops with the saved state. If no draft exists, finish the actual Claude review from the saved artifacts and decisions.
 
@@ -79,7 +79,7 @@ R1 [高/中/低] 文件:行号、章节或页码 — 具体问题
 
 成果报告在这个模板之后追加 [review-result.md](review-result.md) 中的“检查覆盖”和“验证记录”两节。
 
-Do not invent findings. Resolve necessary user decisions through the question protocol BEFORE finalizing; do not hide unanswered decisions in report prose. If evidence is unavailable, distinguish incomplete inspection from a passed review.
+Do not invent findings. Resolve necessary user decisions through the question protocol BEFORE finalizing; do not hide unanswered decisions in report prose.
 
 Call `review-save` with exact ticket, kind, full text and optional confirmed model. It saves a durable draft before writing the final report and automatically appends the exact questions/answers. On failure, inspect status: an unfinished review can recover its draft through /chatgpt-resume; if status already shows the same completed report, retry the identical ticket to confirm/export rather than reviewing again. A returned `warnings` entry about readable export means the report and state ARE saved; tell the user which derived copy failed, and retry the same ticket after the export issue is resolved. Do not call that a failed final report or start Codex to repair it. A stale ticket requires fresh inspection, never forced save. Display saved report path and findings, then one line `模型：Claude <saved model>` (`models.planReview` or `models.resultReview`); when it is null write `模型：Claude 当前会话模型（未记录具体型号）`. Saving is not implementation approval.
 

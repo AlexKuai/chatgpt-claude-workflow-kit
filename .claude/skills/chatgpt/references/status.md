@@ -31,13 +31,13 @@
 | reviewed-plan | 计划已评审（`planReviewer`：`codex` 为 Codex 评审，`claude-code` 为 Claude 评审）；有修改建议时，计划由 Claude 编写用 `/claude-revise-plan`，由 Codex 编写用 `/chatgpt-revise-plan`；否则确认范围后可用 `/chatgpt-implement` |
 | approved | 当前计划已批准；使用 `/chatgpt-implement`；若误在 Plan，先手动切换 |
 | needs-code-review | 实现或修复已返回，成果待评审；建议 `/claude-review-result`。也可直接 `/chatgpt-plan`（会先询问评审或跳过） |
-| reviewed-code | 成果评审已保存，是否有效看 `resultReview`。`current` 且有确认缺陷时建议 `/chatgpt-fix`；`stale` 或 `invalid` 建议重新 `/claude-review-result`；仅环境受阻则恢复环境后重评；无待改项则无需修复 |
+| reviewed-code | 成果评审已保存，是否有效看 `resultReview`。`current` 且有确认缺陷时建议 `/chatgpt-fix`；`stale` 或 `invalid` 建议重新 `/claude-review-result`；仅环境受阻则恢复环境后重评；无待改项则无需修复；还想改时，交付目标内先 `/claude-review-result` 写明要改什么再 `/chatgpt-fix`，改变交付内容或超范围用 `/claude-plan` 或 `/chatgpt-plan` |
 | planning / planning-error / implementing / fixing | 规划中、规划失败、实现中、修改中；结合最后运行状态解释，不把中断当完成 |
 | 其他或缺失阶段 | 如实展示原始阶段并注明无法判定；建议先检查记录，不猜测已批准或已通过 |
 
 展示 `planReview` 和 `planReviewNote`：`current` 已评审、`none` 未评审、`stale` 评审后文件有变化、`in-progress` 评审未完成、`unavailable` 现在不能批准（按说明处理）。展示 `resultReview` 和 `resultReviewNote`：`current` 有效、`stale` 已过期、`invalid` 报告不可信、`in-progress` 未完成、`unknown` 无法判断、`none` 未评审、`unavailable` 不适用。**只有 `current` 才能说成果评审有效**，不能因为有历史报告就说有效。`delivery.shortened` 出现时说明内容已截短，并给出完整文件路径。
 
-必要时只读查看返回路径中的计划和评审以决定建议。状态显示不替代 runner 的有效性门禁；只有脚本执行时校验通过才能进入依赖阶段。部分评审不是验收完成；包含未验证范围时必须在状态说明中明确指出。
+状态显示不替代 runner 的有效性门禁；只有脚本执行时校验通过才能进入依赖阶段。部分评审不是验收完成；包含未验证范围时必须在状态说明中明确指出。
 
 `/chatgpt` 显示完整 18 项命令表和括号说明，再突出适用的下一步。`/chatgpt-status` 仅需状态及下一步。两者均不调用 Codex、不启动浏览器或问答、不选择任务、不批准、不实施。
 
@@ -47,4 +47,4 @@
 
 首次规划失败且没有 UUID 时建议 /chatgpt-resume，由 runner 判断是否可以原任务恢复；不能宣称所有无 UUID 情况都能自动重试。旧评审需要升级时建议对应的 /claude-review-plan 或 /claude-review-result，保留旧报告。
 
-运行中同时显示 activeRun 的实际负责人及代次、等待审批或问题、已保存答案与缺题数量。archiveWarnings 非空时明确说明外部记录仍待归档；不把执行结果未知或归档失败显示为已完成。帮助与 status 只展示，不自动接管、归档或调用 Codex。
+运行中同时显示 activeRun 的实际负责人及代次、等待审批或问题、已保存答案与缺题数量。archiveWarnings 非空时明确说明外部记录仍待归档；不把执行结果未知或归档失败显示为已完成。帮助与 status 不自动接管或归档。
