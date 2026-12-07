@@ -57,7 +57,7 @@ for(const bad of [[{name:'',command:['npm','test']}],[{name:'测试',command:'np
 test('the Claude side reads the same rules: plans, plan reviews, result reviews and the configuration guide',()=>{
   const ref=f=>fs.readFileSync(new URL(`../.claude/skills/chatgpt/references/${f}`,import.meta.url),'utf8');
   assert.match(ref('claude-planning.md'),/## 设计要点/);
-  assert.match(ref('review.md'),/代码计划逐项核对“设计要点”/);
+  assert.match(ref('review-plan.md'),/代码计划逐项核对“设计要点”/);
   const result=ref('review-result.md');
   assert.match(result,/是否符合计划的“设计要点”/);assert.match(result,/`projectChecks\.checks` 有命令时在项目根目录逐条运行/);
   assert.match(ref('internals.md'),/"checks":\[\{"name":"单元测试","command":\["npm","test"\]\}/);

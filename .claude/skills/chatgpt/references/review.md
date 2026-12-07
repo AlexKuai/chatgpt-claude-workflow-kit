@@ -43,11 +43,7 @@ Question cards and receipts remain in normal Claude conversation history. The ru
 
 ## Inspect the appropriate artifact
 
-**Plan review:** check requirements and prior decisions, feasibility, repository constraints, scope, acceptance criteria, missing decisions, and artifact-appropriate verification. Read relevant source to validate assumptions. Use section references when there is no code line.
-
-代码计划逐项核对“设计要点”的五项并读源码验证；缺少重要的一项至少记为中。
-
-计划评审必须对照 `plan.contract`、脚本生成的目标摘要、执行步骤和原始问答。确认交付的是报告、实际修改还是调查后修改；明确排除项和验收条件。规划调用的只读限制不能被误写成未来执行限制。若“仅修订计划、不改代码”等文字与修改目标冲突，记录阻塞发现并要求修订，不能自行删词、忽略冲突或批准执行。旧计划缺少目标时，提示先 `/chatgpt-plan` 补齐，再评审新版；保留历史记录。
+**Plan review:** 检查规则和交接见 [review-plan.md](review-plan.md)；计划评审（含恢复）必须同时读取它。
 
 **Result review:** 检查规则、代码评审、Playwright 浏览器验收和报告必填的“检查覆盖 / 验证记录”见 [review-result.md](review-result.md)；成果评审（含恢复）必须同时读取它。
 
@@ -83,6 +79,6 @@ Do not invent findings. Resolve necessary user decisions through the question pr
 
 Call `review-save` with exact ticket, kind, full text and optional confirmed model. It saves a durable draft before writing the final report and automatically appends the exact questions/answers. On failure, inspect status: an unfinished review can recover its draft through /chatgpt-resume; if status already shows the same completed report, retry the identical ticket to confirm/export rather than reviewing again. A returned `warnings` entry about readable export means the report and state ARE saved; tell the user which derived copy failed, and retry the same ticket after the export issue is resolved. Do not call that a failed final report or start Codex to repair it. A stale ticket requires fresh inspection, never forced save. Display saved report path and findings, then one line `模型：Claude <saved model>` (`models.planReview` or `models.resultReview`); when it is null write `模型：Claude 当前会话模型（未记录具体型号）`. Saving is not implementation approval.
 
-For plan changes suggest the revise command matching the plan author: /claude-revise-plan when Claude wrote the plan (`planAuthor: claude`), otherwise /chatgpt-revise-plan; when accepted, /chatgpt-implement. For result findings suggest /chatgpt-fix, then /claude-review-result to check the result. Do not suggest switching to Plan for review. New scope requires updated planning and review. A review with missing inspection evidence must disclose it before any user authorization, not silently claim completion.
+Do not suggest switching to Plan for review. New scope requires updated planning and review. A review with missing inspection evidence must disclose it before any user authorization, not silently claim completion.
 
 旧评审缺少 files-v1 证据时重新启动对应评审，保留旧报告和回答；不得编辑旧报告元数据伪装升级。快照只做有限文本备份，大文件/二进制没有修改前内容时如实说明。

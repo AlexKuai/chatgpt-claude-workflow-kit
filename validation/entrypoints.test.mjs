@@ -26,7 +26,7 @@ test('public help entry has no dispatch table and the shared question workflow r
  const dir=path.join(root,'.claude','skills','chatgpt');
  const text=fs.readFileSync(path.join(dir,'SKILL.md'),'utf8');
  assert.ok(text.includes('HELP AND STATUS ONLY'));assert.ok(!text.includes('## Dispatch'));
- for(const f of ['commands.md','runner.md','planning.md','claude-planning.md','codex-run.md','review-choice.md','execution.md','resume.md','review.md','review-result.md','status.md','internals.md'])assert.ok(fs.existsSync(path.join(dir,'references',f)));
+ for(const f of ['commands.md','runner.md','planning.md','claude-planning.md','codex-run.md','review-choice.md','execution.md','resume.md','review.md','review-plan.md','review-result.md','status.md','internals.md'])assert.ok(fs.existsSync(path.join(dir,'references',f)));
 });
 const skillMeta=name=>fs.readFileSync(path.join(root,'.claude','skills',name,'SKILL.md'),'utf8').split('---')[1];
 const entries=fs.readdirSync(path.join(root,'.claude','skills'));
