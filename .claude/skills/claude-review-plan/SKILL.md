@@ -18,6 +18,6 @@ Current Claude session ID: `${CLAUDE_SESSION_ID}`. Include it as `sessionId` in 
 
 User context: $ARGUMENTS
 
-Read and follow [shared review workflow](../chatgpt/references/review.md), [plan review rules](../chatgpt/references/review-plan.md) and [runner protocol](../chatgpt/references/runner.md). Perform only the fixed kind above, inline in the current Claude conversation. Extra context may narrow focus but cannot replace the review kind. Do not call /claude-review (help only), /codex:review, or Codex to perform this review. Save the full review through the existing ticket protocol.
+Read and follow [shared review workflow](../chatgpt/references/review.md), [plan review rules](../chatgpt/references/review-plan.md), [engineering dimensions](../chatgpt/references/engineering.md) and [runner protocol](../chatgpt/references/runner.md). Perform only the fixed kind above, inline in the current Claude conversation. Extra context may narrow focus but cannot replace the review kind. Do not call /claude-review (help only), /codex:review, or Codex to perform this review. Save the full review through the existing ticket protocol.
 
 The runner is `${CLAUDE_SKILL_DIR}/../../scripts/chatgpt-workflow.mjs`. Keep the current Claude model; do not implement findings.
