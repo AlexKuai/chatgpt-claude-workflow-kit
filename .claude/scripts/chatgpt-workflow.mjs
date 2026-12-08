@@ -542,7 +542,7 @@ function planReviewState(root,dir,state,getSnapshot=snapshotReader(root)){
   let version;
   try{requireContract(state);version=planVersion(dir,state);}catch(e){return {planReview:'unavailable',planReviewNote:e.message};}
   if(state.reviewedRevision!==state.plan.revision)return planExecuted(state,version)
-    ?{planReview:'unavailable',planReviewNote:`当前计划已执行过。请用 /claude-review-result、/chatgpt-fix，或用 /chatgpt-plan 更新计划；需要重新执行同一计划时先 ${planReviewCommand(state)}。`}:{planReview:'none'};
+    ?{planReview:'unavailable',planReviewNote:`当前计划已执行过。请用 /claude-review-result、/chatgpt-fix，或用 /chatgpt-plan 或 /claude-plan 更新计划；需要重新执行同一计划时先 ${planReviewCommand(state)}。`}:{planReview:'none'};
   if(state.implementation?.planVersion===version)return {planReview:'current'}; // approve decides, as always
   const review=state.revisionReview||state.reviews?.plan;
   try{
@@ -1003,7 +1003,7 @@ export async function execute(projectRoot,request,options={}) {
       requireContract(state);
       if(!state.approved||state.approved.version!==planVersion(dir,state))fail('Explicit approval of the current reviewed plan is required.');
       if(state.approved.evidenceFormat!=='files-v1')fail('旧批准需要重新 /claude-review-plan 评审后批准，不能沿用旧 Git 快照。');
-      if(state.approved.withoutReview){if(planExecuted(state,state.approved.version))fail('当前计划已执行过，不会重复执行。请用 /claude-review-result、/chatgpt-fix 或 /chatgpt-plan。');}
+      if(state.approved.withoutReview){if(planExecuted(state,state.approved.version))fail('当前计划已执行过，不会重复执行。请用 /claude-review-result、/chatgpt-fix；改计划用 /chatgpt-plan 或 /claude-plan。');}
       else if(!state.implementation){if(state.revisionReview)checkReviewEvidence(root,state.revisionReview);else validReview(root,dir,state,'plan');}
       const checks=projectChecks(root);
       if(!state.implementation){

@@ -31,3 +31,31 @@ test('plan-only review rules live in review-plan.md, read by the plan review onl
   assert.match(ref('resume.md'),/\(review-plan\.md\)/);
   assert.match(ref('runner.md'),/\(review-plan\.md\)/);
 });
+test('the closing hint after an execution depends on how it ended',()=>{
+  const line=ref('execution.md').split('\n').find(l=>l.startsWith('实现或修复结束时'));
+  assert.match(line,/execution-failed.{0,60}先检查错误和实际文件/);
+  assert.match(line,/受阻且没有改动文件.{0,60}`\/claude-revise-plan`.{0,30}`\/chatgpt-revise-plan`/);
+  assert.match(ref('execution.md'),/新增范围回到 `\/chatgpt-plan` 或 `\/claude-plan`/);
+});
+test('a Codex revision that kept its review goes straight to implementation',()=>{
+  const line=ref('planning.md').split('\n').find(l=>l.startsWith('6. Inspect the returned result'));
+  assert.match(line,/planReview` is `current`.{0,80}only `\/chatgpt-implement`/);
+});
+test('status and runner messages name both planning routes',()=>{
+  const row=ref('status.md').split('\n').find(l=>l.startsWith('| needs-code-review'));
+  assert.match(row,/`\/chatgpt-plan` 或 `\/claude-plan`/);
+  const runner=read('.claude/scripts/chatgpt-workflow.mjs');
+  assert.ok(!runner.includes('/chatgpt-fix，或用 /chatgpt-plan 更新计划')&&!runner.includes('/chatgpt-fix 或 /chatgpt-plan。'));
+  assert.equal(runner.match(/\/chatgpt-plan 或 \/claude-plan/g)?.length,2);
+});
+test('a clean result review and a review started from the planning card each say what comes next',()=>{
+  const result=ref('review-result.md'),end=result.slice(result.indexOf('## 结束提示'));
+  assert.match(end,/交付完成.{0,120}`\/chatgpt-new` 或 `\/claude-new`/);
+  assert.match(end,/规划前.{0,40}卡片.{0,80}`\/chatgpt-fix`.{0,120}不能再.{0,10}修复/);
+});
+test('after /chatgpt-use, resume is suggested only when something is pending',()=>{
+  const use=read('.claude/skills/chatgpt-use/SKILL.md');
+  assert.match(use,/resumeOwner.{0,80}`\/chatgpt-resume`.{0,60}`\/chatgpt-status`/);
+  assert.ok(!ref('runner.md').includes('`/chatgpt-resume` continues it'));
+  assert.ok(!read('README.zh-CN.md').includes('第一次运行 `/chatgpt-use <任务ID>`，之后 `/chatgpt-resume`。'));
+});
