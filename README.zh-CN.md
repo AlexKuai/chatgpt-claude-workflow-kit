@@ -49,7 +49,7 @@ Claude Code 自身的 “Jump to bottom”“auto mode on” 等界面文案不�
 
 1. 合并新版 `.claude`，包括所有入口、共享 references 和脚本；不要混用新旧脚本与 Skill。若曾复制试用版，**只删除旧的 `.claude/skills/claude-review-code` 目录**；合并复制不会替你删除旧入口，不要删除其他 Skill。
 2. **保留项目 `.chatgpt-workflow`**，不要删除任务、UUID、问答或评审报告。任务 schema 和内部 `code` 评审记录保持兼容，无需手工改文件。
-3. 重启 Claude。旧任务还没有 Claude 会话绑定，第一次运行 `/chatgpt-use <任务ID>`，之后 `/chatgpt-resume`。
+3. 重启 Claude。旧任务还没有 Claude 会话绑定，第一次运行 `/chatgpt-use <任务ID>`；有未完成的运行、问答、评审或规划时再 `/chatgpt-resume`，否则用 `/chatgpt-status` 查看下一步。
 4. 从 2026-11-23 之前的版本升级时，扫描规则有变化（新增排除 `.claude/settings.local.json`），升级前保存的评审会过期一次，按提示重新评审即可。旧版生成的审批凭据不跨版本沿用。旧的 `skills/chatgpt/references/workflow.md` 已不再使用，可以删除。
 5. 需要 Codex CLI 支持 `app-server`（本包在 0.171.0 上验证）。较旧版本可在 `.claude/chatgpt-workflow.json` 设置 `"transport": "exec"` 回退，但没有审批回传。
 6. 审批控制文件保存在 `~/.chatgpt-claude-kit/`，卸载本包时可一并删除。
@@ -417,8 +417,9 @@ Skills 使用官方 `${CLAUDE_SESSION_ID}` 传入当前会话身份。恢复 Cla
 
 ```text
 /chatgpt-use onboarding-guide
-/chatgpt-resume
 ```
+
+绑定后会提示下一步：有未完成的运行、问答、评审或规划时用 `/chatgpt-resume` 接上；没有时用 `/chatgpt-status` 查看下一步，不必让 Codex 回顾。
 
 `use` 只选择并绑定已有任务，不创建 Codex 会话，不调用模型。如果在两个 Claude 会话中明确选择同一任务，它们共享该任务进度；绑定不是工作目录隔离，项目工作流仍串行运行。
 

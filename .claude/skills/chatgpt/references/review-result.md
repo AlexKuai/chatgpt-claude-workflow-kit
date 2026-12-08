@@ -79,4 +79,6 @@
 
 ## 结束提示
 
-保存后给出下一步：有确认缺陷时 `/chatgpt-fix`（可写编号），修复后再 `/claude-review-result` 复核；没有待改项时说明无需修复。另附两种走法：用户自测还发现交付目标内的问题，在 `/claude-review-result` 后写明问题重新评审，再 `/chatgpt-fix`；想换方案，用 `/chatgpt-plan` 或 `/claude-plan` 写明撤掉旧方案的改动。
+保存后给出下一步：有确认缺陷时 `/chatgpt-fix`（可写编号），修复后再 `/claude-review-result` 复核；没有待改项时说明本任务交付完成，还想改：交付目标内先 `/claude-review-result` 写明要改什么再 `/chatgpt-fix`，超范围用 `/chatgpt-plan` 或 `/claude-plan`；另一件事用 `/chatgpt-new` 或 `/claude-new`。另附两种走法：用户自测还发现交付目标内的问题，在 `/claude-review-result` 后写明问题重新评审，再 `/chatgpt-fix`；想换方案，用 `/chatgpt-plan` 或 `/claude-plan` 写明撤掉旧方案的改动。
+
+评审由规划前的选择卡片发起时，另说明：想先按评审修复，用 `/chatgpt-fix`，修完再重发原规划命令；直接重发原规划命令则开始新规划，这次成果不能再单独修复，评审中的问题放进新计划处理。

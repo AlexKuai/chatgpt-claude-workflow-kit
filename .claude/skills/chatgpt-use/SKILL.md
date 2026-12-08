@@ -26,3 +26,5 @@ Read and follow [runner protocol](../chatgpt/references/runner.md), using only t
 The runner is `${CLAUDE_SKILL_DIR}/../../scripts/chatgpt-workflow.mjs`. Keep the current Claude model and Codex's native model configuration.
 
 选择任务只更新当前会话绑定，不修改任务状态或启动 Codex。已有后台任务等待审批时可以绑定；随后由用户运行 /chatgpt-resume 接管。当前会话已有自己的活动运行时，不得改绑其他任务。
+
+绑定后展示任务和阶段。返回含 activeRun、`threadLost`，或 `resumeOwner` 不是 `codex`（有问答、评审或规划待处理）时，下一步建议 `/chatgpt-resume`；否则建议 `/chatgpt-status` 查看适用的下一步，不调用 Codex。
