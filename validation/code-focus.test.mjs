@@ -17,9 +17,9 @@ test('a plan that changes code must carry design points, and the Codex plan revi
   const p=kit(t);await p.plan();await p.call({action:'codex-review-plan'});
   const [plan,review]=prompts(p);
   assert.match(plan,/## 设计要点/);
-  assert.equal(dimensions().length,11);
+  assert.equal(dimensions().length,13);
   for(const item of dimensions()){assert.ok(plan.includes(item),`plan: ${item}`);assert.ok(review.includes(item),`review: ${item}`);}
-  assert.match(plan,/not needed for document-only work/);assert.match(plan,/one line per item for a small change/);
+  assert.match(plan,/not needed for document-only work/);assert.match(plan,/one line per item for a small change/);assert.match(plan,/group the items that do not apply into one line with each reason/);
   assert.match(review,/check its 设计要点 item by item against the source/);assert.match(review,/missing item that matters is major/);
   assert.match(review,/over-engineering .{0,40}is also a finding/);
 });
