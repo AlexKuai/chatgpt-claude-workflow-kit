@@ -26,7 +26,7 @@ test('public help entry has no dispatch table and the shared question workflow r
  const dir=path.join(root,'.claude','skills','chatgpt');
  const text=fs.readFileSync(path.join(dir,'SKILL.md'),'utf8');
  assert.ok(text.includes('HELP AND STATUS ONLY'));assert.ok(!text.includes('## Dispatch'));
- for(const f of ['commands.md','runner.md','planning.md','claude-planning.md','codex-run.md','review-choice.md','execution.md','resume.md','review.md','review-plan.md','review-result.md','status.md','internals.md'])assert.ok(fs.existsSync(path.join(dir,'references',f)));
+ for(const f of ['commands.md','runner.md','planning.md','claude-planning.md','codex-run.md','review-choice.md','execution.md','resume.md','review.md','review-plan.md','review-result.md','review-browser.md','status.md','internals.md'])assert.ok(fs.existsSync(path.join(dir,'references',f)));
 });
 const skillMeta=name=>fs.readFileSync(path.join(root,'.claude','skills',name,'SKILL.md'),'utf8').split('---')[1];
 const entries=fs.readdirSync(path.join(root,'.claude','skills'));
@@ -73,7 +73,14 @@ test('each entry links only the protocol it needs, keeping the Claude-side readi
   // Result-only rules (code review, browser check, coverage and verification records) are read only by the result review.
   assert.ok(linked('claude-review-result').some(f=>f.endsWith('review-result.md')));
   assert.ok(!linked('claude-review-plan').some(f=>f.endsWith('review-result.md')));
-  assert.ok(bytes('claude-review-result')-bytes('claude-review-plan')>8000,'the plan review skips the result-only rules');
+  // The browser rules are read only when the result involves web interaction (or the user asks for a browser check);
+  // the pointer in review-result.md makes reading them mandatory then, and the total for a web review keeps its own cap.
+  const browserFile=path.join(root,'.claude/skills/chatgpt/references/review-browser.md'),browser=fs.statSync(browserFile).size;
+  assert.ok(!linked('claude-review-result').some(f=>f.endsWith('review-browser.md')));
+  assert.match(fs.readFileSync(browserFile,'utf8'),/## 网页交互的 Playwright MCP 验收/);
+  assert.match(fs.readFileSync(path.join(root,'.claude/skills/chatgpt/references/review-result.md'),'utf8'),/网页交互，或用户要求浏览器验证.{0,30}时，必须先读取 \[review-browser\.md\]\(review-browser\.md\)/);
+  assert.ok(bytes('claude-review-result')+browser<=41000,`a web result review reads ${bytes('claude-review-result')+browser} bytes (limit 41000)`);
+  assert.ok(bytes('claude-review-result')+browser-bytes('claude-review-plan')>8000,'the plan review skips the result-only rules');
   const shared=fs.readFileSync(path.join(root,'.claude/skills/chatgpt/references/review.md'),'utf8');
   for(const heading of ['## 代码评审','## 网页交互的 Playwright MCP 验收','## 检查覆盖（成果评审必填）','## 验证记录（成果评审必填）'])assert.ok(!shared.includes(heading),heading);
   assert.match(shared,/\(review-result\.md\)/);
