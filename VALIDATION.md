@@ -6,7 +6,7 @@
 
 ### 离线回归
 
-- 本机 Windows 11、Node.js 22.22.0：**371/371 通过**，0 失败、0 跳过。
+- 本机 Windows 11、Node.js 22.22.0：**372/372 通过**，0 失败、0 跳过。
 - 已配置 GitHub Actions：在 Windows、Ubuntu、macOS × Node 20、22 上运行同一套离线回归，结果以仓库 Actions 页面为准。CI 跑通后，离线部分的“macOS 和 Linux 未验证”即可视为已覆盖；实机项目仍按下文执行。
 - 复现：在仓库根目录运行 `node --test validation/*.test.mjs`。Windows 的 cmd 和 pwsh 不展开通配符，请在 Git Bash 中运行，或使用 Node 21 以上版本。测试使用 fake Codex，不需要账号，也不调用模型。
 - 偶发时序失败：同时跑多套完整回归时，个别测试可能因启动慢、读到写了一半的文件或临时目录被占用而失败；单独重跑可通过，至今没有发现对应的产品错误。

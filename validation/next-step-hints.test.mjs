@@ -59,3 +59,11 @@ test('after /chatgpt-use, resume is suggested only when something is pending',()
   assert.ok(!ref('runner.md').includes('`/chatgpt-resume` continues it'));
   assert.ok(!read('README.zh-CN.md').includes('第一次运行 `/chatgpt-use <任务ID>`，之后 `/chatgpt-resume`。'));
 });
+test('a result review reads every changed code file and picks up files an earlier review left unread',()=>{
+  const result=ref('review-result.md'),code=result.slice(result.indexOf('## 代码评审'),result.indexOf('## 网页交互'));
+  assert.match(code,/篇幅.{0,40}不是.{0,10}理由/);
+  assert.match(code,/抽查不算已读/);
+  assert.match(code,/上一份成果评审.{0,20}未读.{0,40}一并读完/);
+  const end=result.slice(result.indexOf('## 结束提示'));
+  assert.match(end,/未读的代码文件.{0,40}先.{0,10}`\/claude-review-result`.{0,10}补读/);
+});
