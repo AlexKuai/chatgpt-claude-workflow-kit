@@ -61,6 +61,13 @@ test('after /chatgpt-use, resume is suggested only when something is pending',()
   assert.ok(!ref('runner.md').includes('`/chatgpt-resume` continues it'));
   assert.ok(!read('README.zh-CN.md').includes('第一次运行 `/chatgpt-use <任务ID>`，之后 `/chatgpt-resume`。'));
 });
+test('an interrupted Claude planning (quota used up, conversation cut off) resumes from the partly edited draft',()=>{
+  assert.match(ref('claude-planning.md'),/恢复未完成的规划.{0,40}额度用完.{0,80}对比草稿和 `plan\.md`.{0,40}接着改完.{0,20}不整份重写/);
+  const step=ref('resume.md').split('\n').find(l=>l.startsWith('4. `resumeOwner: claude-plan`'));
+  assert.match(step,/compare the draft with plan\.md and continue editing it/);
+  const readme=read('README.zh-CN.md');
+  assert.match(readme,/\*\*Claude 额度用完或对话中断\*\*.{0,120}`\/chatgpt-resume`/);
+});
 test('a result review reads every changed code file and picks up files an earlier review left unread',()=>{
   const result=ref('review-result.md'),code=result.slice(result.indexOf('## 代码评审'),result.indexOf('## 网页交互'));
   assert.match(code,/篇幅.{0,40}不是.{0,10}理由/);
