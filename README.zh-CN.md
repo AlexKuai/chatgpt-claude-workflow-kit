@@ -126,7 +126,7 @@ Codex 在独立进程中运行，Claude 的工具超时不会结束它；超过�
 
 | 操作 | 已评审 | 没有评审 |
 | --- | --- | --- |
-| `/chatgpt-new`、`/chatgpt-plan`、`/chatgpt-revise-plan`（或 Claude 规划的 `/claude-new`、`/claude-plan`、`/claude-revise-plan`）后 `/chatgpt-implement` | 直接实现，不弹卡片 | 弹卡片：先评审计划 / 跳过评审直接实现 |
+| `/chatgpt-new`、`/chatgpt-plan`、`/chatgpt-revise-plan`（或 Claude 规划的 `/claude-new`、`/claude-plan`、`/claude-revise-plan`）后 `/chatgpt-implement` | 直接实现，不弹卡片 | 弹卡片：Codex 评审 / Claude 评审 / 跳过评审直接实现 |
 | `/chatgpt-implement` 或 `/chatgpt-fix` 后 `/chatgpt-plan` | 直接规划，不弹卡片 | 弹卡片：先评审成果 / 跳过评审继续规划 |
 
 - 想省一步，可在命令后写明，例如 `/chatgpt-implement 跳过评审`，不再弹卡片；只对这一次有效。
@@ -142,15 +142,31 @@ Codex 在独立进程中运行，Claude 的工具超时不会结束它；超过�
 想让 Claude 写计划、Codex 挑毛病时，把规划阶段换成：
 
 1. `/claude-new <需求描述>`：Claude 只读检查项目，必要时用问题卡片问你，然后保存计划和交付目标。已有任务要重新规划用 `/claude-plan [补充说明]`。
-2. `/chatgpt-review-plan [关注点]`：Codex 在只读沙箱中评审计划，不改文件、不改计划，保存结论、发现和需要你决定的问题。
+2. `/chatgpt-review-plan [关注点]`：Codex 在只读沙箱中评审计划，不改文件、不改计划，保存结论、发现和需要你决定的问题。每次评审都新开一个 Codex 会话，看不到写计划时的推理，所以 Codex 写的计划也可以交给它评审。
 3. `/claude-revise-plan [修改重点]`（按需）：Claude 逐条核实评审意见，说明接受或不接受的理由，需要你决定的地方会提问。交付目标没变时沿用原评审；目标变化需要再评审一次（或在实现前的卡片中跳过）。
 4. 之后和默认流程完全相同：`/chatgpt-implement` → `/claude-review-result`（含 Playwright 浏览器验收）→ `/chatgpt-fix`。
 
 说明：
 
-- 两条路线可以混用，它们作用在同一份计划上。例如 Claude 写的计划也可以 `/claude-review-plan`，或 `/chatgpt-plan` 交给 Codex 重新规划。实现前的评审卡片按计划作者推荐评审方：Claude 写的推荐 Codex 评审，Codex 写的推荐 Claude 评审。
-- Claude 规划的任务在 Codex 第一次参与（评审、实现或重新规划）时才建立 Codex 会话，runner 会把原始需求、计划、目标和你的回答一并交给它。
+- 两条路线可以混用，它们作用在同一份计划上。例如 Claude 写的计划也可以 `/claude-review-plan`，或 `/chatgpt-plan` 交给 Codex 重新规划。实现前的评审卡片同时列出 Codex 评审和 Claude 评审，默认按计划作者推荐：Claude 写的推荐 Codex 评审，Codex 写的推荐 Claude 评审。项目配置 `.claude/chatgpt-workflow.json` 写 `{"planReviewer":"codex"}` 时总是推荐 Codex 评审，写 `"claude"` 时总是推荐 Claude 评审，不写或写 `"cross"` 为默认。
+- Claude 规划的任务在 Codex 第一次实现或重新规划时才建立 Codex 会话，runner 会把原始需求、计划、目标和你的回答一并交给它。Codex 评审计划不建立这个会话。
 - Claude 编写计划比只做评审多用 Claude 额度；Codex 评审计划消耗 Codex 额度。
+
+### Claude 额度紧张时：两个 Codex 会话分工
+
+每个任务的 Codex 工作分在两类会话里：
+
+- **任务会话**（一个）：规划、修订计划、实现和修复都在这里接着做，Codex 记得之前的决定和改动。
+- **评审会话**（每次新开）：`/chatgpt-review-plan` 每次都新开一个只读会话，只看保存下来的计划、交付目标、原始需求、问答记录和项目文件，看不到写计划时的推理，也就不会顺着原来的思路替计划辩护。上一份评审报告的路径会交给它，用来核对上次的问题是否处理。它和任务会话是同一个模型，所以没有“换一个模型看”的效果。
+
+Claude 额度紧张时可以这样走，计划的编写和评审都交给 Codex：
+
+`/chatgpt-new` → `/chatgpt-review-plan` → `/chatgpt-revise-plan`（按需）→ `/chatgpt-implement` → `/claude-review-result` → `/chatgpt-fix`
+
+- 想让卡片默认推荐这条路线，在项目配置里写 `{"planReviewer":"codex"}`。
+- 能省下的主要是 Claude 写计划、改计划和评审计划的额度，计划越长省得越多。
+- 省不掉的部分：每个命令 Claude 都要读规则、展示结果、转交问答；成果评审要读完改动的代码，网页任务还要做浏览器验收，这仍是 Claude 最大的开销。
+- 额度恢复后可以随时换回 Claude 规划或 Claude 评审，同一份计划上可以混用。
 - Claude 规划做到一半退出，`/chatgpt-resume` 会接着问剩下的问题或重试保存。要放弃这次规划请明确告诉 Claude，原计划和评审不受影响。
 
 ### 第一步：打开 Claude Code
@@ -447,7 +463,7 @@ Skills 使用官方 `${CLAUDE_SESSION_ID}` 传入当前会话身份。恢复 Cla
 | `/chatgpt-revise-plan [修改重点]` | 让 Codex 根据已保存的计划评审修改计划。 |
 | `/claude-new <需求描述>` | 根据需求自动命名并创建任务，由 Claude 规划和问答。 |
 | `/claude-plan [补充需求或讨论内容]` | 由 Claude 为当前任务补充需求或重新规划。 |
-| `/chatgpt-review-plan [关注点]` | 让 Codex 在只读沙箱中评审当前计划并保存意见。 |
+| `/chatgpt-review-plan [关注点]` | 让 Codex 在独立的只读会话中评审当前计划并保存意见。 |
 | `/claude-revise-plan [修改重点]` | 由 Claude 根据已保存的计划评审修改计划。 |
 | `/chatgpt-implement` | 授权 Codex 执行当前计划；未评审时可选择先评审或跳过。 |
 | `/claude-review-result [关注点或验证要求]` | 使用 Claude 评审实现成果（代码、文档等），网页交互另用 Playwright MCP 验证。 |

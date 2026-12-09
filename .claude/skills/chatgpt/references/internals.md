@@ -12,6 +12,7 @@ Read this only when configuring the kit, diagnosing an error, or upgrading old t
 - `snapshot.excludeFiles`：排除文件数组，适合评审或浏览器测试期间会被写入的本地数据（如 `dev.db`、`logs/server.log`）；单文件名匹配各层级同名文件，含 / 则匹配根目录相对路径。不配置时扫描规则与旧版完全相同。
 
 - `checks`：可选的检查命令，例如 `{"checks":[{"name":"单元测试","command":["npm","test"]},{"name":"lint","command":["npm","run","lint"]}]}`。command 用数组，不用 shell 字符串。Codex 规划时写进测试计划，实现和修复后逐条运行并报告结果；Claude 成果评审时也逐条运行。runner 本身不运行这些命令，它们照常经过 Codex 沙箱或 Claude 的权限确认。配置无效时 implement、fix 在启动 Codex 前报错，status 和 doctor 的 `projectChecks.error` 说明原因。
+- `planReviewer`：实现前评审卡片默认推荐哪种计划评审。`"cross"`（默认）按计划作者交叉推荐，`"codex"` 总是推荐 `/chatgpt-review-plan`，`"claude"` 总是推荐 `/claude-review-plan`；卡片始终列出两种评审。其他值不会让命令失败，按 `"cross"` 处理，status 的 `planReviewerSettingError` 和 doctor 的 `planReviewer.error` 说明原因。
 
 `snapshot` 的两项都不支持通配符、绝对路径、`..`。固定排除项不能取消。规则哈希参与版本判断：改变规则会使相关评审失效；交付物涉及排除目录或文件时先调整范围。内容哈希不含 Git 信息、时间戳、备份路径。
 

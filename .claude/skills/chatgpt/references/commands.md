@@ -9,7 +9,7 @@
 | `/chatgpt-revise-plan [修改重点]` | 让 Codex 根据已保存的计划评审修改计划。 |
 | `/claude-new <需求描述>` | 根据需求自动命名并创建任务，由 Claude 规划和问答。 |
 | `/claude-plan [补充需求或讨论内容]` | 由 Claude 为当前任务补充需求或重新规划。 |
-| `/chatgpt-review-plan [关注点]` | 让 Codex 在只读沙箱中评审当前计划并保存意见。 |
+| `/chatgpt-review-plan [关注点]` | 让 Codex 在独立的只读会话中评审当前计划并保存意见。 |
 | `/claude-revise-plan [修改重点]` | 由 Claude 根据已保存的计划评审修改计划。 |
 | `/chatgpt-implement` | 授权 Codex 执行当前计划；未评审时可选择先评审或跳过。 |
 | `/claude-review-result [关注点或验证要求]` | 使用 Claude 评审实现成果（代码、文档等），网页交互另用 Playwright MCP 验证。 |

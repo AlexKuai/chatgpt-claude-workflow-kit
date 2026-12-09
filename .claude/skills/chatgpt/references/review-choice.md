@@ -4,7 +4,7 @@
 
 | 时机 | 条件（`status` 的 executionSummary） | 选项 |
 | --- | --- | --- |
-| 收到 `/chatgpt-implement`，调用 `approve` 之前 | `planReview` 为 `none` 或 `stale` | “先评审计划（推荐）” / “跳过评审，直接实现” |
+| 收到 `/chatgpt-implement`，调用 `approve` 之前 | `planReview` 为 `none` 或 `stale` | “Codex 评审（独立会话）” / “Claude 评审” / “跳过评审，直接实现” |
 | 收到 `/chatgpt-plan` 或 `/claude-plan`，开始规划之前 | `resultReview` 为 `none`、`stale` 或 `invalid` | “先评审成果（推荐）” / “跳过评审，继续规划” |
 | 同上 | `resultReview` 为 `in-progress` | “先完成评审（推荐）” / “放弃这次评审，继续规划” |
 | 同上 | `resultReview` 为 `unknown` | “先处理扫描问题（推荐）” / “跳过评审，继续规划” |
@@ -12,7 +12,7 @@
 - 问题中写明计划版本；`planReview` 为 `stale` 时附上 `planReviewNote` 中变化的文件；规划前的卡片附上 `resultReviewNote`，并说明：开始新规划后不能再单独评审这次成果。
 - `resultReviewOnlyAdded` 为 true 表示评审后只新增了文件，已评审的文件都没变（常见于用户为下一轮规划放入新材料）。这时选项顺序改为“跳过评审，继续规划（推荐）” / “先评审成果”，写明已评审的文件未变并列出新增文件；卡片照常出现，由用户选择。
 - `resultReviewNoChanges` 为 true（执行受阻且没改文件，没有成果可评审）时，选项顺序同上，并写明执行没有改动文件。
-- **选先评审**：计划评审按 `executionSummary.recommendedPlanReview` 调用对应 Skill：计划由 Claude 编写（`planAuthor: claude`）时调用 `chatgpt-review-plan`，否则调用 `claude-review-plan`；成果评审调用 `claude-review-result`。完成评审，然后停下。评审完成不等于授权实现或规划；请用户再次输入原命令，`/chatgpt-plan` 的原文要完整回显以便重发。
+- **选先评审**：计划评审卡片中 `recommendedPlanReview` 对应的评审排在第一并标“（推荐）”；选 Codex 调用 `chatgpt-review-plan`，选 Claude 调用 `claude-review-plan`。成果评审调用 `claude-review-result`。完成评审，然后停下。评审完成不等于授权实现或规划；请用户再次输入原命令，`/chatgpt-plan` 的原文要完整回显以便重发。
 - **选跳过**：立即继续，不再二次确认。实现用 `{"action":"approve","withoutReview":true}`，再 `implement`；规划直接调用 `plan`。
 - **取消、跳过问题、空白、超时都不算选择**：停下，不调用 `approve` 或 `plan`，状态不变。卡片不可用时改用文字提问并等待真实回答。
 - 用户在本次命令里已写明“跳过评审”或“先评审”时直接照做，不重复询问；该说明是流程选择，不作为需求传给 Codex。不沿用以前命令中的选择。

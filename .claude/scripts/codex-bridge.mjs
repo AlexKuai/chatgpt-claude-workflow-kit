@@ -50,7 +50,7 @@ export function useThread(state,threadId){
   state.threadId=threadId;delete state.threadLost;
 }
 
-export async function runAppServer({root,dir,state,request,command,env,persist,runId,log,stderrFile,schema,writing,bridge,settings={},recorder}){
+export async function runAppServer({root,dir,state,request,separate=false,command,env,persist,runId,log,stderrFile,schema,writing,bridge,settings={},recorder}){
   const routing=bridge?approvalRouting(bridge.permissionMode,settings):{approvalPolicy:'on-request',approvalsReviewer:'user',route:'decline'};
   const stage=stages[request.action]||'规划阶段（只读沙箱）';
   const audit=[],items=new Map(),open=new Map(),handlers=new Set();
@@ -212,7 +212,7 @@ export async function runAppServer({root,dir,state,request,command,env,persist,r
     }else if(m.method==='error'){
       auditEntry({type:'error',willRetry:!!p.willRetry,message:p.error?.message});
       progress(p.willRetry?`连接中断，Codex 正在重试：${p.error?.message}`:`Codex 错误：${p.error?.message}`,true);
-    }else if(m.method==='turn/started'&&p.turn?.id){turnId=p.turn.id;if(turnRequested&&threadId&&state.threadId!==threadId){useThread(state,threadId);persistLater();event({type:'thread.started',thread_id:threadId});}checkCancellation();}
+    }else if(m.method==='turn/started'&&p.turn?.id){turnId=p.turn.id;if(turnRequested&&threadId&&!separate&&state.threadId!==threadId){useThread(state,threadId);persistLater();event({type:'thread.started',thread_id:threadId});}checkCancellation();}
     else if(m.method==='turn/completed'&&(!turnId||p.turn?.id===turnId)){turnCompleted=true;finishTurn(p.turn);}
   }
   const summary=()=>{
@@ -236,7 +236,7 @@ export async function runAppServer({root,dir,state,request,command,env,persist,r
     await Promise.race([client.initialize(VERSION),died]);
     beforeRequest();
     const params={cwd:root,sandbox:writing?'workspace-write':'read-only',approvalPolicy:routing.approvalPolicy,approvalsReviewer:routing.approvalsReviewer};
-    const saved=request.rebuildThread?null:state.threadId;
+    const saved=request.rebuildThread||separate?null:state.threadId;
     const started=saved?await client.request('thread/resume',{threadId:saved,excludeTurns:true,...params}).catch(e=>{throw threadError(e,saved);}):await client.request('thread/start',params);
     threadId=started.thread?.id;
     if(saved&&threadId!==saved)throw new Error('Codex resumed a different thread UUID.');
@@ -257,7 +257,7 @@ export async function runAppServer({root,dir,state,request,command,env,persist,r
     ]);
     turnId=turn.turn?.id||turnId;
     // A thread without a turn is not resumable, so its UUID is saved only now.
-    useThread(state,threadId);state.lastRun.model=started.model||null;state.lastRun.effort=started.reasoningEffort||null;state.lastRun.permissionMode=bridge?.permissionMode??null;state.lastRun.approvalRoute=routing.route;persist();
+    if(separate)state.lastRun.threadId=threadId;else useThread(state,threadId);state.lastRun.model=started.model||null;state.lastRun.effort=started.reasoningEffort||null;state.lastRun.permissionMode=bridge?.permissionMode??null;state.lastRun.approvalRoute=routing.route;persist();
     event({type:'thread.started',thread_id:threadId});
     checkCancellation();
     const result=await Promise.race([turnDone,died]);

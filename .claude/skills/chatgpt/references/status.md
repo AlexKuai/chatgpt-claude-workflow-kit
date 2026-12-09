@@ -27,7 +27,7 @@
 | authoring（阶段 claude-planning） | Claude 规划未完成（问答、草稿或待写计划）；建议 `/chatgpt-resume`。`authoring.stale` 表示期间计划被改动，需重新开始 |
 | created | 任务已创建、尚无计划（Claude 规划已放弃）；用 `/claude-plan` 或 `/chatgpt-plan` 规划 |
 | lastRun.status 为 running / failed | 执行中：等待原进程；失败：检查错误及实际改动，不直接重跑。只在确认进程结束且遗留锁时建议 `/chatgpt-unlock` |
-| planned | 计划已生成；若尚未评审，并列给出 `recommendedPlanReview`（计划由 Claude 编写时为 `/chatgpt-review-plan`，否则 `/claude-review-plan`，推荐）和 `/chatgpt-implement`（会先询问评审或跳过）。如有本轮有效评审修订关系且无新增范围，展示修订后可建议 `/chatgpt-implement` |
+| planned | 计划已生成；若尚未评审，并列给出 `recommendedPlanReview`（推荐，按计划作者或 `planReviewer`；另一种评审也可用）和 `/chatgpt-implement`（会先询问评审或跳过）。如有本轮有效评审修订关系且无新增范围，展示修订后可建议 `/chatgpt-implement` |
 | reviewed-plan | 计划已评审（`planReviewer`：`codex` 为 Codex 评审，`claude-code` 为 Claude 评审）；有修改建议时，计划由 Claude 编写用 `/claude-revise-plan`，由 Codex 编写用 `/chatgpt-revise-plan`；否则确认范围后可用 `/chatgpt-implement` |
 | approved | 当前计划已批准；使用 `/chatgpt-implement`；若误在 Plan，先手动切换 |
 | needs-code-review | 实现或修复已返回，成果待评审；建议 `/claude-review-result`；也可 `/chatgpt-plan` 或 `/claude-plan`（先询问评审或跳过） |
