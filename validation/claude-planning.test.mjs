@@ -79,11 +79,11 @@ test('Codex reviews the Claude plan read-only in a new Codex conversation; appro
   await assert.rejects(p.run({action:'codex-review-plan'},{verdict:'maybe'}),/Invalid plan review response/);
   assert.equal(p.state(await p.run({action:'status'})).reviews.plan,undefined,'an invalid review is not saved');
   const reviewed=await p.run({action:'codex-review-plan',text:'关注测试'},review());
-  assert.ok(!p.calls()[0].args.includes('resume'),'the first Codex call of the task starts its conversation');
   const call=p.calls().at(-1);
-  assert.ok(call.args.includes('read-only'));assert.ok(call.args.includes('resume'),'later calls continue it');
+  assert.ok(call.args.includes('read-only'));assert.ok(!p.calls().some(c=>c.args.includes('resume')),'every review starts a conversation of its own');
   assert.match(call.text,/Review the saved plan read-only/);assert.match(call.text,/written by Claude/);assert.match(call.text,/修复登录错误密码校验/);assert.match(call.text,/关注测试/);
-  assert.equal(reviewed.phase,'reviewed-plan');assert.deepEqual(reviewed.models.planReview,{by:'codex',model:null});assert.equal(reviewed.threadId,UUID);
+  assert.equal(reviewed.phase,'reviewed-plan');assert.deepEqual(reviewed.models.planReview,{by:'codex',model:null});assert.equal(reviewed.threadId,null,'the review does not become the task conversation');
+  assert.equal(p.state(reviewed).reviews.plan.threadId,UUID);
   assert.equal(reviewed.codexPlanReview.verdict,'revise');assert.equal(reviewed.codexPlanReview.findings,1);
   assert.equal(reviewed.reviews.plan.reviewer,'codex');
   assert.match(fs.readFileSync(reviewed.codexPlanReview.file,'utf8'),/F1（重要）/);
@@ -91,7 +91,8 @@ test('Codex reviews the Claude plan read-only in a new Codex conversation; appro
   const approved=await p.run({action:'approve'});assert.equal(approved.phase,'approved');assert.equal(approved.approved.withoutReview,undefined);
   const implemented=await p.run({action:'implement'},done,{FAKE_WRITE_APP:'changed'});
   assert.equal(implemented.phase,'needs-code-review');
-  const last=p.calls().at(-1);assert.ok(last.args.includes('resume')&&last.args.includes(UUID),'implementation continues the review conversation');
+  const last=p.calls().at(-1);assert.ok(!last.args.includes('resume'),'implementation starts the task conversation');assert.equal(implemented.threadId,UUID);
+  assert.match(last.text,/Original user requirements:\n修复登录错误密码校验/);
   assert.ok(last.args.includes('workspace-write'));
 });
 
@@ -175,10 +176,11 @@ test('existing Codex-planned tasks are unchanged: Claude planning is opt-in per 
   const c=await p.run({action:'new',task:'codex-task',text:'需求'},{status:'ready',plan:'# Plan',questions:[],contract});
   assert.equal(c.planner,undefined);assert.equal(c.plan.author,undefined);
   const summary=await p.gate();assert.equal(summary.planner,'codex');assert.equal(summary.planAuthor,'codex');assert.equal(summary.recommendedPlanReview,'/claude-review-plan');
-  // Codex may review a Codex plan too; the resumed conversation is reused.
+  // Codex may review a Codex plan too, in a conversation of its own; the task conversation stays as it was.
   const reviewed=await p.run({action:'codex-review-plan'},review('approve'));
-  assert.ok(p.calls().at(-1).args.includes('resume'));assert.equal(reviewed.reviews.plan.reviewer,'codex');
+  assert.ok(!p.calls().at(-1).args.includes('resume'));assert.equal(reviewed.reviews.plan.reviewer,'codex');assert.equal(reviewed.threadId,c.threadId);
   const revised=await p.run({action:'revise-plan'},{status:'ready',plan:'# Plan 2',questions:[],contract});
+  assert.ok(p.calls().at(-1).args.includes('resume'),'revision continues the task conversation');
   assert.match(p.calls().at(-1).text,/Codex plan review:/);assert.equal(revised.revisionReview.reviewer,'codex');
 });
 

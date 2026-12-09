@@ -58,7 +58,16 @@ function renderPlanReview(r){
 }
 // Claude planning: a ticket bound to the plan it started from.
 const authoringBase=s=>`${s.revision}:${s.plan?.hash||'none'}:${s.plan?.contractHash||'none'}`;
-const planReviewCommand=state=>state?.plan?.author==='claude'?'/chatgpt-review-plan':'/claude-review-plan';
+// The recommended plan review: crosswise by plan author unless the project sets planReviewer to codex or claude.
+const PLAN_REVIEWERS=['cross','codex','claude'];
+// Like checks, a wrong or unreadable setting never stops a command (Codex may have just edited the file): the default
+// applies and status and doctor say why.
+function planReviewer(root){
+  let value;try{value=root?projectSettings(root).planReviewer??'cross':'cross';}catch{return {value:'cross'};}
+  return PLAN_REVIEWERS.includes(value)?{value}:{value:'cross',error:`planReviewer 只能为 cross（按计划作者交叉，默认）、codex 或 claude，现为 ${JSON.stringify(value)}，已按 cross 处理。`};
+}
+const planReviewCommand=state=>{const by=planReviewer(state?.projectRoot).value;
+  return by==='codex'||by==='cross'&&state?.plan?.author==='claude'?'/chatgpt-review-plan':'/claude-review-plan';};
 function archiveAuthoring(state,outcome,extra={}){
   if(!state.authoring)return;
   const {draft,...session}=state.authoring;
@@ -303,9 +312,9 @@ async function runCodex(root,dir,state,request,options,persist) {
   const schema=PLANNING.includes(request.action)?planningSchema:writing?executionSchema:request.action==='codex-review-plan'?planReviewSchema:null;
   const args=[...command.slice(1),'exec','--sandbox',writing?'workspace-write':'read-only','-c','approval_policy="never"','--json'];
   if(schema)args.push('--output-schema',artifact(dir,writing?'execution.schema.json':request.action==='codex-review-plan'?'plan-review.schema.json':'planning.schema.json',JSON.stringify(schema)));
-  const saved=request.rebuildThread?null:state.threadId;
+  const separate=SEPARATE_THREAD.includes(request.action),saved=request.rebuildThread||separate?null:state.threadId;
   if(saved)args.push('resume',saved,'--skip-git-repo-check');
-  else if(request.action!=='new'&&!request.rebuildThread&&!freshThreadAllowed(state,request.action))fail('No saved Codex thread UUID. Create a new task explicitly; no automatic fresh fallback.');
+  else if(!separate&&request.action!=='new'&&!request.rebuildThread&&!freshThreadAllowed(state,request.action))fail('No saved Codex thread UUID. Create a new task explicitly; no automatic fresh fallback.');
   else args.push('--skip-git-repo-check');
   args.push('-');
   const runId=crypto.randomUUID(),log=path.join(dir,`${runId}.events.jsonl`),stderrFile=path.join(dir,`${runId}.stderr.txt`);
@@ -330,7 +339,7 @@ async function runCodex(root,dir,state,request,options,persist) {
   artifact(dir,`${runId}.request.txt`,request.prompt);
   let result;
   try {
-    if(transport==='app-server')result=await runAppServer({root,dir,state,request,command,env:{...process.env,...options.env},persist,runId,log,stderrFile,schema,writing,bridge:options.bridge,settings:projectSettings(root).permissions,recorder});
+    if(transport==='app-server')result=await runAppServer({root,dir,state,request,separate,command,env:{...process.env,...options.env},persist,runId,log,stderrFile,schema,writing,bridge:options.bridge,settings:projectSettings(root).permissions,recorder});
     else result=await new Promise((resolve,reject)=>{
       const child=spawn(command[0],args,{cwd:root,env:{...process.env,...options.env},shell:false,windowsHide:true,stdio:['pipe','pipe','pipe']});
       let pending='',errors='',completed=false,seenThread=false,answer='',failure=null,lastError='';
@@ -341,9 +350,9 @@ async function runCodex(root,dir,state,request,options,persist) {
           const e=JSON.parse(line);
           if(e.type==='thread.started') {
             if(!UUID.test(e.thread_id||''))fail('Codex emitted an invalid thread UUID.');
-            const expected=seenThread?state.threadId:saved;
+            const expected=seenThread?(separate?state.lastRun.threadId:state.threadId):saved;
             if(expected&&expected!==e.thread_id)fail('Codex resumed a different thread UUID.');
-            useThread(state,e.thread_id);seenThread=true;persist();
+            if(separate)state.lastRun.threadId=e.thread_id;else useThread(state,e.thread_id);seenThread=true;persist();
           }
           if(e.type==='item.completed'&&e.item?.type==='agent_message')answer=e.item.text||answer;
           if(e.type==='item.completed')recorder?.add(e.item);
@@ -404,7 +413,10 @@ async function runCodex(root,dir,state,request,options,persist) {
   state.lastRun.result=artifact(dir,`${runId}.result.md`,result);persist();return result;
 }
 // A task Claude planned has no Codex conversation until Codex first works on it.
-const CLAUDE_FRESH=['plan','revise-plan','codex-review-plan','implement'];
+const CLAUDE_FRESH=['plan','revise-plan','implement'];
+// A Codex plan review starts a new read-only conversation each time, so it does not see the reasoning that wrote the
+// plan; planning, revision, implementation and fixes keep the task conversation.
+const SEPARATE_THREAD=['codex-review-plan'];
 const freshThreadAllowed=(state,action)=>!state.threadId&&state.planner==='claude'&&CLAUDE_FRESH.includes(action);
 // Codex refused to open the conversation, so this action never started: put the task back as it was before it.
 function undoLostRun(state,before,action){
@@ -617,7 +629,7 @@ function status(dir,state) {
   const contract=state.plan?.contract;
   const planCurrent=!!state.plan&&state.plan.revision===state.revision&&state.planningStatus==='ready'&&!state.pendingQuestions;
   const executionSummary={task:state.task,revision:state.plan?.revision??null,migrationRequired:!contract||!state.plan?.contractHash,
-    planCurrent,planner:state.planner||'codex',planAuthor:state.plan?(state.plan.author||'codex'):null,planReviewer:state.reviews?.plan?.reviewer||null,recommendedPlanReview:planReviewCommand(state),
+    planCurrent,planner:state.planner||'codex',planAuthor:state.plan?(state.plan.author||'codex'):null,planReviewer:state.reviews?.plan?.reviewer||null,recommendedPlanReview:planReviewCommand(state),...(planReviewer(state.projectRoot).error?{planReviewerSettingError:planReviewer(state.projectRoot).error}:{}),
     ...(contract?{...contract,kindLabel:kindLabels[contract.kind]}:{}),delivery:state.delivery||null,
     deliveryMatchesCurrentPlan:planCurrent&&!!state.delivery&&state.delivery.planVersion===`${state.plan?.revision}:${state.plan?.hash}:${state.plan?.contractHash}`};
   return {...state,executionSummary,snapshotStatus:snapshotStatus(state.projectRoot,state),paths:{runtime:path.dirname(path.dirname(dir)),task:dir,plan:path.join(dir,'plan.md'),questions:path.join(dir,'questions.md'),reviewQuestions:path.join(dir,'review-questions.md')},modelSelection:MODEL_SELECTION,models:modelsUsed(state),projectChecks:checksView(state.projectRoot)};
@@ -642,7 +654,7 @@ export async function execute(projectRoot,request,options={}) {
     // Loaded only here, so a partial upgrade that lacks kit-manifest.mjs still runs and gets reported.
     let kit;try{const {checkKit}=await import('./kit-manifest.mjs');kit=checkKit(path.dirname(path.dirname(fileURLToPath(import.meta.url))));}
     catch(e){kit={ok:false,error:`无法核对本包文件：${e.message}`,note:'本包文件不完整或版本混杂：请在没有运行中的任务时，按 README 完整复制本包的 .claude/scripts 和 .claude/skills。'};}
-    return {root,node:process.version,codex:r.stdout.trim(),command,transport:resolveTransport(root,options),modelSelection:MODEL_SELECTION,snapshotStatus:snapshotStatus(root),projectChecks:checksView(root),kit,note:'未执行模型调用、身份验证或模型可用性检查；Git 不是必要条件。'};
+    return {root,node:process.version,codex:r.stdout.trim(),command,transport:resolveTransport(root,options),modelSelection:MODEL_SELECTION,snapshotStatus:snapshotStatus(root),projectChecks:checksView(root),planReviewer:planReviewer(root),kit,note:'未执行模型调用、身份验证或模型可用性检查；Git 不是必要条件。'};
   }
   const sessionId=request.sessionId??null;
   if(sessionId!==null&&(typeof sessionId!=='string'||!/^[a-zA-Z0-9_-]{1,128}$/.test(sessionId)))fail('Invalid Claude sessionId. Pass the actual CLAUDE_SESSION_ID, never a placeholder.');
@@ -786,7 +798,7 @@ export async function execute(projectRoot,request,options={}) {
     if(request.action==='use')return view();
     if(request.action==='new'&&request.planner==='claude')return {...view(),ticket:state.authoring.ticket,kind:'new',...openDraft(dir,state,state.authoring)};
     if(request.action==='resume'&&!state.threadId&&state.planner==='claude')
-      return {...view(),note:'此任务由 Claude 规划，尚未建立 Codex 会话，没有可恢复的 Codex 内容。下一次 /chatgpt-review-plan、/chatgpt-implement 或 /chatgpt-plan 会新建会话。'};
+      return {...view(),note:'此任务由 Claude 规划，尚未建立 Codex 会话，没有可恢复的 Codex 内容。下一次 /chatgpt-implement 或 /chatgpt-plan 会新建会话；/chatgpt-review-plan 每次都在单独的会话中评审。'};
     if(request.action==='resume'&&!state.threadId){
       const text=recoverInitialPlanning(dir,state);persist();
       request={...request,action:'new',trigger:'resume',text};
@@ -998,6 +1010,8 @@ export async function execute(projectRoot,request,options={}) {
       codexReview={ticket,version,repositoryHash:evidence.hash,snapshotFile:artifact(dir,`${ticket}.snapshot.json`,JSON.stringify(evidence,null,2))};
       instruction='Review the saved plan read-only as an independent reviewer, in Chinese. Do not modify files, do not implement, and do not rewrite the plan yourself. Inspect relevant project files to validate its assumptions. Check the original requirements and saved decisions, feasibility, project constraints, scope against the structured contract, explicit exclusions, acceptance criteria, missing decisions, risks and verification appropriate to each artifact. A planning-time read-only restriction copied into execution constraints, or plan text that conflicts with the contract, is a blocker. Return ONLY JSON matching the supplied schema: verdict approve (ready to implement as written), revise (should be revised first) or blocked (needs a user decision); findings with stable IDs, severity blocker/major/minor, plan section, the problem and a concrete suggestion; openQuestions only the user can decide; and a full Markdown report. Do not invent requirements: label new ideas as optional suggestions, not findings. Use runtime questions only when you cannot review without the user.'+CODE_PLAN_REVIEW;
       context=`\nStructured delivery contract:\n${JSON.stringify(state.plan.contract)}\nPlan under review (written by ${state.plan.author==='claude'?'Claude':'Codex'}):\n${read(path.join(dir,'plan.md'))}${state.requirements?`\nOriginal user requirements:\n${state.requirements}`:''}`;
+      // This is a new conversation: point to the last plan review so its findings can be checked against this version.
+      if(state.reviews?.plan?.file)context+=`\nPrevious plan review report (read it from the project; check whether its findings were handled): ${state.reviews.plan.file}`;
       state.ticket=null;
     }else if(request.action==='implement') {
       requireContract(state);
@@ -1075,7 +1089,7 @@ export async function execute(projectRoot,request,options={}) {
       const content=renderPlanReview(review),file=artifact(dir,`${codexReview.ticket}.plan-review.md`,content);
       state.reviews=state.reviews||{};
       state.reviews.plan={file,hash:hash(content),textHash:hash(review.report),ticket:codexReview.ticket,version:codexReview.version,kind:'plan',reviewer:'codex',model:state.lastRun.model||null,at:now(),
-        evidenceFormat:'files-v1',repositoryHash:codexReview.repositoryHash,snapshotFile:codexReview.snapshotFile,verdict:review.verdict,runId:state.lastRun.id};
+        evidenceFormat:'files-v1',repositoryHash:codexReview.repositoryHash,snapshotFile:codexReview.snapshotFile,verdict:review.verdict,runId:state.lastRun.id,threadId:state.lastRun.threadId||null};
       Object.assign(state,{reviewedRevision:state.plan.revision,revisionReview:null,approved:null,ticket:null,phase:'reviewed-plan'});
       persist();
       return {...view(),codexPlanReview:{file,verdict:review.verdict,summary:review.summary,findings:review.findings.length,openQuestions:review.openQuestions.length}};

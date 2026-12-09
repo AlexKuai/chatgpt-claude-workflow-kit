@@ -6,7 +6,7 @@
 
 - 只读检查项目：可以读文件、搜索、运行不改文件的只读命令；**不修改业务文件、依赖、配置或测试，不开始实现**。要写入的只有请求文件和 runner 保存的工作流记录。
 - 和评审一样在 Manual 或 Auto 中进行：保存票据、问答和计划都要写工作流文件。已知在 Plan 模式时，先请用户手动切换。
-- 这些动作都不调用 Codex，不产生 Codex 会话。由 Claude 规划的任务在第一次 `/chatgpt-review-plan`、`/chatgpt-implement` 或 `/chatgpt-plan` 时才新建 Codex 会话，runner 会把原始需求、计划、目标和问答一起交给它。
+- 这些动作都不调用 Codex，不产生 Codex 会话。由 Claude 规划的任务在第一次 `/chatgpt-implement` 或 `/chatgpt-plan` 时才新建 Codex 会话（`/chatgpt-review-plan` 每次都在单独的会话中评审），runner 会把原始需求、计划、目标和问答一起交给它。
 - 编写计划会消耗较多 Claude 额度；如实说明，不承诺节省。
 
 ## JSON 动作
