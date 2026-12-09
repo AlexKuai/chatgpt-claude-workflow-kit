@@ -34,7 +34,9 @@ test('plan-only review rules live in review-plan.md, read by the plan review onl
 test('the closing hint after an execution depends on how it ended',()=>{
   const line=ref('execution.md').split('\n').find(l=>l.startsWith('实现或修复结束时'));
   assert.match(line,/execution-failed.{0,60}先检查错误和实际文件/);
-  assert.match(line,/受阻且没有改动文件.{0,60}`\/claude-revise-plan`.{0,30}`\/chatgpt-revise-plan`/);
+  assert.match(line,/`changesDetected=false`.{0,60}`\/claude-revise-plan`.{0,30}`\/chatgpt-revise-plan`/);
+  // A blocked run that changed files has no basis for a revision (the runner refuses it unless the plan review is still valid).
+  assert.match(line,/改了文件时不能用 revise-plan.{0,60}先 `\/claude-review-result`.{0,60}`\/chatgpt-plan` 或 `\/claude-plan`/);
   assert.match(ref('execution.md'),/新增范围回到 `\/chatgpt-plan` 或 `\/claude-plan`/);
 });
 test('a Codex revision that kept its review goes straight to implementation',()=>{
