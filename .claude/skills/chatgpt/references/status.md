@@ -10,7 +10,7 @@
 
 `lastRun.leftoverProcesses` 为 true 时说明：有残留进程未退出，本工具没有结束它；之后的文件变化会在评审和下次执行时列出。`threadHistory` 列出被替换的旧 UUID。
 
-按 `models` 列出各阶段的模型；null 写“未记录具体型号”，不补造。
+按 `models` 列出各阶段的模型；null 写“未记录具体型号”，不补造。`codexTokens` 列出 Codex 用量，`unknownRuns` 为无记录的运行数。
 
 存在 `activeRun` 时先展示：动作、是否存活、最近进度、待处理审批或提问。`delivery.approvals` 展示审批方式、批准数与被拒项。
 

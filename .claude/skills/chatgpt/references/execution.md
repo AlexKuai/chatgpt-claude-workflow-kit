@@ -36,7 +36,7 @@ implement/fix 使用 `--output-schema`：`outcome` 为 completed/partial/blocked
 - 调查报告任务无业务文件变化是正常情况；若 `delivery.warnings` 报告调查任务检测到文件变化，原样展示变化清单，交给成果评审核对是否应保留，不自动回滚。
 - 有变化不代表完成。快照失败（`changesDetected=null`）、排除目录等未覆盖情况必须说明，不能据此断言没有变化。
 
-实现或修复结束时，按结果给下一步：正常返回（needs-review、invalid-result）建议 `/claude-review-result`，用户自测已发现问题时写在它后面，想换方案用 `/chatgpt-plan` 或 `/claude-plan`（会先询问评审或跳过）；execution-failed 先检查错误和实际文件，不评审也不重跑；受阻或部分完成且 `changesDetected=false` 时没有成果可评审，按执行报告用 `/claude-revise-plan`（计划由 Claude 编写）或 `/chatgpt-revise-plan` 修订计划；受阻或部分完成但改了文件时不能用 revise-plan（runner 会拒绝，除非当前计划评审仍有效），先 `/claude-review-result` 评审已改的部分，再用 `/chatgpt-plan` 或 `/claude-plan` 写明新的决定（会先询问评审或跳过）。
+实现或修复结束时，按结果给下一步：正常返回（needs-review、invalid-result）建议 `/claude-review-result`，用户自测已发现问题时写在它后面，想换方案用 `/chatgpt-plan` 或 `/claude-plan`（会先询问评审或跳过）；execution-failed 先检查错误和实际文件，不评审也不重跑；受阻或部分完成且 `changesDetected=false` 时没有成果可评审，按执行报告用 `/claude-revise-plan`（计划由 Claude 编写）或 `/chatgpt-revise-plan` 修订计划；受阻或部分完成但改了文件时不能用 revise-plan（runner 会拒绝，除非当前计划评审仍有效），先 `/claude-review-result` 评审已改的部分，再用 `/chatgpt-plan` 或 `/claude-plan` 写明新的决定（会先询问评审或跳过）。最后提醒：继续前可先 `/compact`，减少 Claude 消耗（状态都在任务目录）。
 
 若 `executionSummary.deliveryMatchesCurrentPlan=false`，它只是旧计划的历史结果。结束摘要应同时说明交付目标、实际结果、验证范围和下一步；无新增范围的确认缺陷用 `/chatgpt-fix`，新增范围回到 `/chatgpt-plan` 或 `/claude-plan`。
 

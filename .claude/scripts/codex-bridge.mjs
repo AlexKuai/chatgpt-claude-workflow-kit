@@ -186,9 +186,19 @@ export async function runAppServer({root,dir,state,request,separate=false,comman
         throw rpcError(-32601,`Unsupported server request: ${m.method}`);
     }
   }
+  const usage={first:null,requests:0,compactions:0};
+  function recordUsage(u){
+    if(!usage.first)usage.first=u;usage.requests++;
+    const f=usage.first,d=k=>(u.total[k]||0)-((f.total[k]||0)-(f.last?.[k]||0));
+    state.lastRun.tokens={input:d('inputTokens'),cachedInput:d('cachedInputTokens'),output:d('outputTokens'),reasoningOutput:d('reasoningOutputTokens'),
+      requests:usage.requests,compactions:usage.compactions,contextWindow:u.modelContextWindow??null};
+    persistLater();
+  }
   function onNotification(m){
     const p=m.params||{};
     if(p.threadId&&threadId&&p.threadId!==threadId)return; // subagent or reviewer threads
+    if(m.method==='thread/tokenUsage/updated'&&p.tokenUsage?.total){recordUsage(p.tokenUsage);return;}
+    if(m.method==='item/started'&&p.item?.type==='contextCompaction'){usage.compactions++;if(state.lastRun.tokens)state.lastRun.tokens.compactions=usage.compactions;}
     if(m.method==='item/started'&&p.item){
       items.set(p.item.id,p.item);
       if(p.item.type==='commandExecution')progress(`执行命令：${p.item.command}`);
