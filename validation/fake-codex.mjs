@@ -21,4 +21,4 @@ const execution=schemaFile&&JSON.parse(fs.readFileSync(schemaFile,'utf8')).prope
 const answer=process.env.FAKE_RAW_RESPONSE ?? (execution?JSON.stringify(fixtureResult):schemaFile?(process.env.FAKE_PLANNING||JSON.stringify({status:'ready',plan:plain,questions:[],contract:fixtureContract})):plain);
 for(const item of JSON.parse(process.env.FAKE_ITEMS||'[]'))console.log(JSON.stringify({type:'item.completed',item}));
 console.log(JSON.stringify({type:'item.completed',item:{type:'agent_message',text:answer}}));
-console.log(JSON.stringify({type:'turn.completed',usage:{input_tokens:10,output_tokens:10}}));
+console.log(JSON.stringify({type:'turn.completed',usage:process.env.FAKE_USAGE?JSON.parse(process.env.FAKE_USAGE):{input_tokens:10,output_tokens:10}}));
